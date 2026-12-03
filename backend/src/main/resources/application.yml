@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: backend
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+# DB(PostgreSQL+pgvector), Redis, Spring AI(OpenAI) 설정은 Docker 세팅 후 의존성과 함께 추가 예정

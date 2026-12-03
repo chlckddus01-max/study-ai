@@ -1,0 +1,23 @@
+.badge {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.done {
+  background: var(--done-bg);
+  color: var(--done-fg);
+}
+
+.processing {
+  background: var(--pending-bg);
+  color: var(--pending-fg);
+}
+
+.failed {
+  background: var(--failed-bg);
+  color: var(--failed-fg);
+}

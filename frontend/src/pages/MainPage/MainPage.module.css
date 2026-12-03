@@ -1,0 +1,122 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 30px; /* 섹션 사이 간격 */
+  max-width: 1080px;
+}
+
+/* 1. 머리말 */
+.date {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.title {
+  margin-top: 4px;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+
+/* 2. 이어서 공부하기 */
+.continue {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 22px 24px;
+  border-radius: var(--radius-lg);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.continueText {
+  min-width: 0;
+}
+
+.continueMeta {
+  font-size: 12px;
+  color: var(--disabled);
+}
+
+.continueDoc {
+  margin-top: 4px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.continueQuestion {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--border-strong);
+}
+
+.continueButton {
+  flex-shrink: 0;
+  padding: 10px 16px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--surface);
+  font-weight: 600;
+}
+
+.continueButton:hover {
+  background: var(--accent-hover);
+}
+
+/* 3. 최근 문서 / 최근 질문 */
+.columns {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 36px;
+}
+
+.sectionTitle {
+  margin-bottom: 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.list {
+  border-top: 1px solid var(--ink);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.clickable:hover .rowMain {
+  color: var(--accent);
+}
+
+.rowText {
+  min-width: 0;
+}
+
+.rowMain {
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowSub {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* 4. 학습 현황 자리 */
+.placeholder {
+  padding: 28px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
