@@ -2,7 +2,7 @@
 // 문서 정보·PDF·채팅 답변은 진짜 백엔드 API, 이전 대화와 그룹 이름은 아직 목업이다.
 import { mockChatHistory } from '../mocks/chatData'
 import { mockGroups } from '../mocks/mainData'
-import type { ChatMessage, DocumentDetail } from '../types/api'
+import type { ChatMessage, DocumentDetail, DocumentSummary } from '../types/api'
 
 function mockResponse<T>(data: T): Promise<T> {
   return new Promise((resolve) => setTimeout(() => resolve(data), 200))
@@ -37,6 +37,23 @@ export async function fetchDocument(documentId: number): Promise<DocumentDetail 
   } catch {
     return null
   }
+}
+
+// POST /api/documents/:documentId/summary
+// 처음에는 서버가 AI로 요약을 만들어서(수 초~1분) 저장하고, 다음부터는 저장된 요약을 바로 돌려준다.
+// 실패(503 AI 오류, 400 추출 전 문서 등)하면 서버가 준 message로 Error를 던진다 → 부르는 쪽에서 catch
+export async function createSummary(documentId: number): Promise<DocumentSummary> {
+  let res: Response
+  try {
+    res = await fetch(`/api/documents/${documentId}/summary`, { method: 'POST' })
+  } catch {
+    throw new Error('서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.')
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => null)
+    throw new Error(body?.message ?? '요약을 만들지 못했어요. 잠시 후 다시 시도해 주세요.')
+  }
+  return res.json()
 }
 
 // 백엔드가 생기면 예: GET /api/documents/:documentId/chat

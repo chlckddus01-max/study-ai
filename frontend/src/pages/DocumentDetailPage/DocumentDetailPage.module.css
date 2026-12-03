@@ -57,6 +57,13 @@
   cursor: not-allowed;
 }
 
+/* 요약을 보고 있을 때 "채팅 보기" 버튼: 눌린 상태 */
+.activeButton {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+}
+
 /* 본문: 왼쪽 PDF(더 넓게) | 오른쪽 채팅(최소 380px) */
 .body {
   flex: 1;
@@ -77,4 +84,29 @@
 
 .homeLink {
   color: var(--accent);
+}
+
+/* 오른쪽 영역 (채팅 또는 요약). 왼쪽 PDF와의 구분선은 각 패널(.chat, .panel)이 긋는다 */
+.side {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sidePane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 안의 ChatPanel / SummaryPanel이 영역을 꽉 채우도록 */
+.sidePane > * {
+  flex: 1;
+  min-height: 0;
+}
+
+/* hidden 속성은 기본적으로 display: none인데, 위의 display: flex가 덮어써 버리므로 다시 지정 */
+.sidePane[hidden] {
+  display: none;
 }

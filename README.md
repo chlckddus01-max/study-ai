@@ -13,6 +13,7 @@ AI 기반 스터디/학습 관리 플랫폼입니다.
 - [x] AI 연결 확인용 `GET /api/ai/test?q=질문` (**개발은 Gemini(OpenAI 호환), 이후 OpenAI 전환 예정**)
 - [x] 문서 채팅 SSE 스트리밍 (`POST /api/documents/{id}/chat`, RAG 전 일반 답변)
 - [x] PDF 업로드 → 페이지별 텍스트 추출 → DB 저장 (`uploads/`에 파일 저장, git 제외)
+- [x] 문서 요약 (긴 문서는 나눠 요약 후 합치기, 결과 DB 저장) + SCR-002 "요약 보기"
 - [ ] PDF 업로드 → 질문 → 답변까지 처음부터 끝까지 이어지는 최소 기능
 
 ## 기술 스택
@@ -126,6 +127,8 @@ BACKEND_URL=http://localhost:8081 npx vite --port 5180 --strictPort
 | POST | `/api/documents` | `201 {id, fileName, status, pageCount, uploadedAt, userId, groupId, errorMessage}` | PDF 업로드 (multipart `file`, PDF만, 20MB 이하 → 400/413). 페이지별 텍스트 추출까지 동기 처리 후 DONE/FAILED |
 | GET | `/api/documents` | 문서 목록 (최신순) | 지금은 그룹 구분 없이 전체 |
 | GET | `/api/documents/{id}` | 문서 정보 + `pages: [{pageNumber, text}]` | 상세 + 페이지별 추출 텍스트 |
+| GET | `/api/documents/{id}/file` | 원본 PDF (`application/pdf`, inline) | PDF 뷰어용 |
+| POST | `/api/documents/{id}/summary` | `{summary: [3~5줄], concepts: [{name, description}], chunkCount, createdAt, cached}` | 문서 요약. 처음엔 AI로 생성 후 저장, 이후엔 저장본 반환(`cached: true`). AI 실패 시 503 |
 
 ## Docker 세팅
 
@@ -162,6 +165,13 @@ docker compose down      # 종료 (-v: 데이터 볼륨까지 삭제)
 **임베딩 1536차원으로 정한 이유:** pgvector의 HNSW 인덱스는 2000차원까지만 지원합니다. 그래서 gemini-embedding-001의 기본 3072차원 대신 1536차원으로 받습니다. OpenAI `text-embedding-3-small`도 1536차원이라, 전환할 때 `vector_store` 테이블 구조를 바꿀 필요가 없습니다.
 
 > 무료 등급은 분당·일일 요청 수 제한이 있고, 입력 데이터가 Google 서비스 개선에 쓰일 수 있습니다. 민감한 문서는 올리지 마세요.
+
+### 문서 요약: 나눠서 요약하고 합치기 (map-reduce)
+
+- 페이지 텍스트를 `app.summary.chunk-chars`(기본 15,000자) 단위로 묶는다. 페이지 경계와 번호(`[3쪽]`)는 유지
+- 묶음이 1개면 바로 최종 요약, 여러 개면 **묶음별 부분 요약(map) → 부분 요약들을 합쳐 최종 요약(reduce)**. 합친 것도 길면 한 번 더 줄인다(최대 3단계)
+- 최종 결과는 Spring AI structured output(`.entity(SummaryResult.class)`)으로 `{summary, concepts}` JSON을 받아 `document_summaries`(jsonb)에 저장
+- 측정(대중영화의이해 PDF 6쪽, 9,989자, gemini-3.5-flash-lite): 한 번에 요약 2.7초 / 4,000자 묶음 4개로 나눠 요약 11초(AI 호출 5회) / 저장된 요약 재요청 0.006초
 
 ### OpenAI로 전환하기
 

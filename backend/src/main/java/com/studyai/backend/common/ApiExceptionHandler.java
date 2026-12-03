@@ -32,6 +32,12 @@ public class ApiExceptionHandler {
         return new ErrorResponse(e.getMessage());
     }
 
+    @ExceptionHandler(AiUnavailableException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public ErrorResponse aiUnavailable(AiUnavailableException e) {
+        return new ErrorResponse(e.getMessage());
+    }
+
     // spring.servlet.multipart.max-file-size(20MB)를 넘으면 컨트롤러에 오기 전에 이 예외가 난다
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     @ResponseStatus(HttpStatus.CONTENT_TOO_LARGE)

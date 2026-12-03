@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { fetchDocument } from '../../api/documentApi'
-import type { DocumentDetail } from '../../types/api'
+import { createSummary, fetchDocument } from '../../api/documentApi'
+import type { DocumentDetail, DocumentSummary } from '../../types/api'
 import ChatPanel from './ChatPanel'
 import PdfViewer from './PdfViewer'
+import SummaryPanel from './SummaryPanel'
 import styles from './DocumentDetailPage.module.css'
 
 // SCR-002 문서 상세 + 채팅 (DESIGN.md 6절, 경로 /documents/:documentId)
@@ -22,6 +23,39 @@ function DocumentDetailPage() {
   // 출처를 누른 횟수. 바뀔 때마다 PdfViewer가 형광펜 표시를 한 번 깜박인다.
   // (같은 12쪽 칩을 두 번 눌러도 page는 그대로 12라서, 다시 깜박이게 하려면 별도 숫자가 필요하다)
   const [highlightKey, setHighlightKey] = useState(0)
+
+  // ── 오른쪽 영역: 채팅 / 요약 중 무엇을 보여 줄지 ──
+  const [sidePanel, setSidePanel] = useState<'chat' | 'summary'>('chat')
+  // 요약 데이터와 상태. 한 번 받아 오면 여기 남아 있어서, 채팅↔요약을 오가도 다시 요청하지 않는다.
+  const [summary, setSummary] = useState<DocumentSummary | null>(null)
+  const [isSummaryLoading, setIsSummaryLoading] = useState(false)
+  const [summaryError, setSummaryError] = useState<string | null>(null)
+
+  // 요약을 서버에 요청한다. useEffect가 아니라 버튼 클릭에서 부르는 이유:
+  // 개발 모드(StrictMode)에서는 useEffect가 두 번 실행돼 AI 요약을 두 번 요청할 수 있기 때문.
+  async function loadSummary() {
+    setIsSummaryLoading(true)
+    setSummaryError(null)
+    try {
+      setSummary(await createSummary(id))
+    } catch (e) {
+      setSummaryError(e instanceof Error ? e.message : '요약을 만들지 못했어요. 잠시 후 다시 시도해 주세요.')
+    } finally {
+      setIsSummaryLoading(false)
+    }
+  }
+
+  // "요약 보기" ↔ "채팅 보기" 전환. 요약은 처음 열 때만 요청한다 (실패했으면 "다시 시도"로)
+  function toggleSummary() {
+    if (sidePanel === 'summary') {
+      setSidePanel('chat')
+      return
+    }
+    setSidePanel('summary')
+    if (!summary && !isSummaryLoading && !summaryError) {
+      loadSummary()
+    }
+  }
 
   // ChatPanel에 넘겨줄 함수: "출처 N쪽이 눌렸다"는 신호를 받아 부모의 state를 바꾼다
   function handleSourceClick(sourcePage: number) {
@@ -62,10 +96,18 @@ function DocumentDetailPage() {
         </Link>
         <h1 className={styles.docTitle}>{doc?.fileName}</h1>
         <div className={styles.actions}>
-          {/* disabled: 눌리지 않는 버튼. 요약·퀴즈 기능이 생기면 풀어 준다 */}
-          <button type="button" className={styles.actionButton} disabled title="준비 중">
-            요약 보기
+          {/* 요약을 보고 있을 때는 버튼이 "채팅 보기"로 바뀌고 눌린 모양(activeButton)이 된다 */}
+          <button
+            type="button"
+            className={
+              sidePanel === 'summary' ? `${styles.actionButton} ${styles.activeButton}` : styles.actionButton
+            }
+            onClick={toggleSummary}
+            disabled={!doc}
+          >
+            {sidePanel === 'summary' ? '채팅 보기' : '요약 보기'}
           </button>
+          {/* disabled: 눌리지 않는 버튼. 퀴즈 기능이 생기면 풀어 준다 */}
           <button type="button" className={styles.actionButton} disabled title="준비 중">
             퀴즈 만들기
           </button>
@@ -85,8 +127,24 @@ function DocumentDetailPage() {
           <div />
         )}
 
-        {/* 3. 채팅: 출처 칩을 누르면 handleSourceClick이 불려 부모의 page가 바뀐다 → PdfViewer가 다시 그려진다 */}
-        <ChatPanel documentId={id} onSourceClick={handleSourceClick} />
+        {/* 3. 오른쪽: 채팅 또는 요약.
+            채팅은 화면에서 숨기기만 하고(hidden) 없애지 않는다 → 요약을 보고 돌아와도 대화가 그대로 남는다.
+            출처 칩을 누르면 handleSourceClick이 불려 부모의 page가 바뀐다 → PdfViewer가 다시 그려진다 */}
+        <div className={styles.side}>
+          <div className={styles.sidePane} hidden={sidePanel !== 'chat'}>
+            <ChatPanel documentId={id} onSourceClick={handleSourceClick} />
+          </div>
+          {sidePanel === 'summary' && (
+            <div className={styles.sidePane}>
+              <SummaryPanel
+                summary={summary}
+                isLoading={isSummaryLoading}
+                error={summaryError}
+                onRetry={loadSummary}
+              />
+            </div>
+          )}
+        </div>
       </div>
     </div>
   )

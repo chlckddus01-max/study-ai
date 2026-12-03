@@ -60,6 +60,9 @@ app:
   storage:
     # 업로드한 PDF를 저장할 로컬 폴더 (실행 위치 기준 상대 경로, git 제외). 나중에 S3로 교체 예정
     upload-dir: ${UPLOAD_DIR:uploads}
+  summary:
+    # 요약할 때 한 번에 AI에 보내는 최대 글자 수. 이보다 긴 문서는 이 크기로 나눠 부분 요약 → 합쳐서 최종 요약
+    chunk-chars: ${SUMMARY_CHUNK_CHARS:15000}
 
 server:
   port: 8080

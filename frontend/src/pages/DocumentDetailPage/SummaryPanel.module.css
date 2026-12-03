@@ -1,0 +1,109 @@
+/* 오른쪽 요약 영역. 채팅(.chat)과 같은 자리·배경을 쓴다 */
+.panel {
+  overflow-y: auto; /* 요약이 길면 이 영역만 스크롤 */
+  padding: 24px;
+  border-left: 1px solid var(--border);
+  background: var(--bg);
+}
+
+/* "study·ai 요약" — 채팅의 AI 이름과 같은 모양 */
+.aiName {
+  margin-bottom: 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.aiDot {
+  color: var(--ink);
+}
+
+.heading {
+  margin: 18px 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.heading:first-of-type {
+  margin-top: 0;
+}
+
+.summaryList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+/* 주요 개념: 선으로 구분한 목록 */
+.concepts {
+  border-top: 1px solid var(--border);
+}
+
+.concept {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.conceptName {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.conceptDesc {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.meta {
+  margin-top: 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* 로딩 */
+.loadingText {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.loadingSub {
+  margin: 2px 0 18px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.skeleton {
+  height: 12px;
+  margin-bottom: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-sidebar);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+/* @keyframes: 애니메이션의 단계. 투명도를 오르내려 깜박이는 효과 */
+@keyframes pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+/* 실패 */
+.error {
+  font-size: 14px;
+  color: var(--failed-fg);
+}
+
+.retryButton {
+  margin-top: 10px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 13px;
+  color: var(--ink);
+}

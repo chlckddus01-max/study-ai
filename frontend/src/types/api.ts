@@ -63,3 +63,19 @@ export type ChatMessage = {
   text: string
   sources?: number[] // AI 답변의 출처 페이지 번호 (예: [12, 15])
 }
+
+// 주요 개념 하나 (요약 결과 안에 들어 있음)
+export type KeyConcept = {
+  name: string
+  description: string
+}
+
+// POST /api/documents/:documentId/summary (backend의 SummaryResponse.java)
+export type DocumentSummary = {
+  documentId: number
+  summary: string[] // 핵심 요약 3~5줄
+  concepts: KeyConcept[] // 주요 개념 목록
+  chunkCount: number // 몇 묶음으로 나눠 요약했는지 (1이면 한 번에)
+  createdAt: string
+  cached: boolean // true면 저장돼 있던 요약 (이번에 AI를 부르지 않음)
+}
