@@ -5,7 +5,7 @@ services:
     name: study-ai-backend
     runtime: docker
     plan: free              # 메모리 512MB (Dockerfile의 JVM 옵션이 여기에 맞춰져 있다)
-    region: singapore       # Neon DB(aws-ap-southeast-1)와 같은 지역 → DB 왕복 시간 최소화
+    region: oregon          # Gemini API가 싱가포르 서버 요청을 거부("User location is not supported") → 미국. Neon도 같은 지역(aws-us-west-2)
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
     healthCheckPath: /actuator/health

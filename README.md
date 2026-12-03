@@ -210,6 +210,12 @@ docker compose down      # 종료 (-v: 데이터 볼륨까지 삭제)
 - **해결:** 힙 35%(약 180MB), 메타스페이스 150MB·코드 캐시 48MB 상한, 스레드 스택 512KB, SerialGC, `MALLOC_ARENA_MAX=2`, Tomcat 스레드 50개
 - **수치:** 대기 RSS 333MB, 9.5MB PDF 동시 업로드 2건 + 요약 + 채팅 후 **최대 447MB** (OOM 없음). 시작 2.5초
 
+### 서버 지역: 싱가포르 → 미국(Oregon)
+
+- **문제:** Render(싱가포르)에 배포하자 AI 기능만 500. 로그: `400 User location is not supported for the API use` — 같은 키가 로컬(한국)에서는 정상
+- **원인:** Gemini API가 요청을 보낸 **서버의 위치**를 보고 거부. 코드·키 문제가 아님
+- **해결:** Render를 `oregon`, Neon을 같은 지역 `aws-us-west-2`로 다시 만듦 (DB와 서버를 같은 지역에 둬야 쿼리 왕복이 짧다)
+
 ### 무료 구성의 한계
 
 - Render 무료는 15분간 요청이 없으면 잠든다 → 첫 요청이 30초~1분 걸릴 수 있음
