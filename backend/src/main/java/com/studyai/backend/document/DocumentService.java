@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.text.Normalizer;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -96,6 +97,19 @@ public class DocumentService {
         return DocumentDetailResponse.from(doc, pageRepository.findByDocumentIdOrderByPageNumber(id));
     }
 
+    /** 저장된 PDF 파일. 문서가 없거나 파일이 사라졌으면 404 */
+    public StoredFile findFile(Long id) {
+        Document doc = documentRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("문서를 찾을 수 없어요: " + id));
+        if (doc.getStoredPath() == null || !Files.isRegularFile(Path.of(doc.getStoredPath()))) {
+            throw new NotFoundException("문서 파일을 찾을 수 없어요: " + id);
+        }
+        return new StoredFile(doc.getFileName(), Path.of(doc.getStoredPath()));
+    }
+
+    public record StoredFile(String fileName, Path path) {
+    }
+
     private void validate(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new InvalidRequestException("파일이 비어 있어요");
@@ -127,9 +141,16 @@ public class DocumentService {
         return target;
     }
 
-    /** 경로가 섞여 들어온 파일명("C:\\fakepath\\a.pdf" 등)에서 파일명만 남긴다. */
-    private static String cleanFileName(String original) {
+    /**
+     * 경로가 섞여 들어온 파일명("C:\\fakepath\\a.pdf" 등)에서 파일명만 남기고,
+     * 한글을 NFC로 맞춘다. macOS는 파일명을 자모 분리형(NFD: ㄷ+ㅐ)으로 보내서, 그대로 저장하면
+     * Windows 등에서 "ㄷㅐㅈㅜㅇ"처럼 깨져 보이고 검색에도 안 걸린다.
+     */
+    static String cleanFileName(String original) {
         String name = StringUtils.getFilename(StringUtils.cleanPath(original.replace('\\', '/')));
-        return (name == null || name.isBlank()) ? "document.pdf" : name;
+        if (name == null || name.isBlank()) {
+            return "document.pdf";
+        }
+        return Normalizer.normalize(name, Normalizer.Form.NFC);
     }
 }

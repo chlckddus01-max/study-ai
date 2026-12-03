@@ -26,6 +26,8 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -137,6 +139,36 @@ class DocumentApiTest {
     void unknownDocumentIs404() throws Exception {
         mockMvc.perform(get("/api/documents/{id}", 999_999_999))
                 .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/documents/{id}/file", 999_999_999))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void macOsDecomposedKoreanFileNameIsNormalized() throws Exception {
+        String nfd = java.text.Normalizer.normalize("대중영화.pdf", java.text.Normalizer.Form.NFD); // ㄷ+ㅐ+ㅈ+ㅜ+ㅇ…
+        assertThat(nfd).isNotEqualTo("대중영화.pdf");
+        mockMvc.perform(multipart("/api/documents").file(pdfFile(nfd, pdf("Hello"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.fileName").value("대중영화.pdf"));
+    }
+
+    @Test
+    void servesOriginalPdfInline() throws Exception {
+        byte[] pdf = pdf("Hello");
+        String body = mockMvc.perform(multipart("/api/documents").file(pdfFile("운영체제 1장.pdf", pdf)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long id = Long.parseLong(body.replaceAll(".*\"id\":(\\d+).*", "$1"));
+
+        byte[] served = mockMvc.perform(get("/api/documents/{id}/file", id))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("application/pdf"))
+                // 한글 파일명은 RFC 5987 형식(filename*=UTF-8''...)으로 인코딩된다
+                .andExpect(header().string("Content-Disposition", containsString("inline")))
+                .andExpect(header().string("Content-Disposition",
+                        containsString("UTF-8''%EC%9A%B4%EC%98%81%EC%B2%B4%EC%A0%9C")))
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(served).isEqualTo(pdf); // 올린 파일과 바이트까지 같다
     }
 
     private static MockMultipartFile pdfFile(String name, byte[] content) {
