@@ -1,0 +1,240 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 30px; /* 섹션 사이 간격 (DESIGN.md 4절) */
+  max-width: 880px;
+}
+
+/* 머리말 */
+.label {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.title {
+  margin-top: 4px;
+  min-height: 42px; /* 그룹 이름이 오기 전에도 높이를 유지해 화면이 덜컹거리지 않게 */
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+
+/* 탭 */
+.tabs {
+  display: flex;
+  gap: 24px;
+  margin-bottom: -10px; /* 탭과 아래 내용 사이를 섹션 간격보다 조금 좁게 */
+  border-bottom: 1px solid var(--border);
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: -1px; /* 선택 밑줄이 아래 회색 선 위에 겹치도록 */
+  padding: 10px 2px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.tab:hover {
+  color: var(--ink-2);
+}
+
+.activeTab {
+  border-bottom-color: var(--ink);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.activeTab:hover {
+  color: var(--ink);
+}
+
+.soon {
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-sidebar);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* 업로드 영역 */
+.upload {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 32px 24px;
+  border: 1.5px dashed var(--accent-border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-subtle);
+  text-align: center;
+}
+
+.uploadTitle {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.uploadSub {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.uploadButton {
+  margin-top: 12px;
+  padding: 8px 16px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--accent);
+  font-weight: 600;
+  color: var(--surface);
+}
+
+.uploadButton:hover {
+  background: var(--accent-hover);
+}
+
+.uploadButton:disabled {
+  background: var(--disabled);
+  cursor: default;
+}
+
+/* 파일을 끌고 영역 위에 올라왔을 때 */
+.uploadDragging {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.uploadError {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--failed-fg);
+}
+
+/* 문서 목록 (메인 화면과 같은 선 구분 목록) */
+.sectionTitle {
+  margin-bottom: 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.list {
+  border-top: 1px solid var(--ink);
+}
+
+/* 한 행 = 네 칸 격자: 파일명(남는 폭 전부) / 올린 사람 / 날짜 / 상태 */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px 56px 150px;
+  align-items: center;
+  gap: 16px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+/* 칸 제목 행: 라벨 크기, 아래 먹색 선은 목록(.list)의 위쪽 선이 대신한다 */
+.headerRow {
+  padding: 0 0 8px;
+  border-bottom: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.clickable:hover .rowMain {
+  color: var(--accent);
+}
+
+.nameCell {
+  min-width: 0; /* 긴 파일명이 칸을 밀어내지 않고 … 으로 잘리도록 */
+}
+
+.rowMain {
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cell {
+  font-size: 13px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.statusCell {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end; /* 상태 칸은 오른쪽 정렬 */
+  gap: 10px;
+}
+
+/* 처리 중: 진행률 막대 */
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 320px;
+  margin-top: 8px;
+}
+
+.progressTrack {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--pending-bg);
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  background: var(--pending-bar);
+}
+
+.progressText {
+  font-size: 12px;
+  color: var(--pending-fg);
+}
+
+/* 실패 */
+.error {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--failed-fg);
+}
+
+.retryButton {
+  padding: 4px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.retryButton:hover {
+  border-color: var(--ink-2);
+  color: var(--ink);
+}
+
+.empty {
+  padding: 24px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* 예정 탭 자리 */
+.placeholder {
+  padding: 28px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}

@@ -1,18 +1,239 @@
-import { useParams } from 'react-router'
-import ComingSoon from '../../components/ComingSoon/ComingSoon'
-import { mockGroups } from '../../mocks/mainData'
+import { useEffect, useRef, useState } from 'react'
+import type { DragEvent } from 'react'
+import { Link, useParams } from 'react-router'
+import { fetchGroup, fetchGroupDocuments, uploadDocument } from '../../api/groupApi'
+import StatusBadge from '../../components/StatusBadge/StatusBadge'
+import type { Group, GroupDocument } from '../../types/api'
+import { formatMonthDot } from '../../utils/date'
+import styles from './GroupDocumentsPage.module.css'
 
-// SCR-001 문서 업로드 (/groups/:groupId/documents) — 구현 전 "준비 중"
+// 탭 종류. 이 세 문자열 중 하나만 허용하는 유니온 타입 (DocumentStatus와 같은 방식)
+type Tab = 'documents' | 'quiz' | 'progress'
+
+const MAX_FILE_SIZE = 20 * 1024 * 1024 // 20MB (백엔드와 같은 제한. 미리 막아서 큰 파일을 보내는 시간을 아낀다)
+
+const TABS: { id: Tab; label: string; ready: boolean }[] = [
+  { id: 'documents', label: '문서', ready: true },
+  { id: 'quiz', label: '퀴즈', ready: false },
+  { id: 'progress', label: '학습 현황', ready: false },
+]
+
+// SCR-001 그룹 문서 화면 (DESIGN.md 6절, 경로 /groups/:groupId/documents)
 function GroupDocumentsPage() {
-  // useParams: URL의 :groupId 부분 값을 꺼낸다. URL 값은 항상 문자열이라 숫자로 바꿔서 비교
+  // useParams: URL의 :groupId 자리에 있는 값을 꺼낸다. (/groups/2/documents → "2")
+  // URL 값은 항상 문자열이라 Number()로 숫자로 바꾼다.
   const { groupId } = useParams()
-  const group = mockGroups.find((g) => g.id === Number(groupId))
+  const id = Number(groupId)
+
+  const [group, setGroup] = useState<Group | null>(null)
+  const [documents, setDocuments] = useState<GroupDocument[]>([])
+  // 지금 선택된 탭. 데이터가 아니라 "화면 상태"도 useState로 기억한다.
+  const [activeTab, setActiveTab] = useState<Tab>('documents')
+
+  // 업로드 상태
+  const [isUploading, setIsUploading] = useState(false)
+  const [uploadError, setUploadError] = useState<string | null>(null)
+  const [isDragging, setIsDragging] = useState(false) // 파일을 끌고 영역 위에 올라와 있는지 (테두리 강조용)
+  // 숨겨 둔 <input type="file">을 가리키는 ref. "파일 선택" 버튼을 누르면 이 input을 대신 클릭한다.
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  // [id]: id가 바뀔 때마다 다시 실행된다.
+  // 왼쪽 메뉴에서 다른 그룹을 누르면 URL만 바뀌고 이 컴포넌트는 그대로 재사용되므로,
+  // id를 지켜보고 있다가 새 그룹의 데이터를 다시 불러와야 한다.
+  useEffect(() => {
+    // 응답이 오기 전에 다른 그룹으로 이동하면, 늦게 온 이전 그룹 응답은 무시한다.
+    let ignore = false
+    fetchGroup(id).then((g) => {
+      if (!ignore) setGroup(g)
+    })
+    fetchGroupDocuments(id).then((docs) => {
+      if (!ignore) setDocuments(docs)
+    })
+    // return 함수(정리 함수): 다음 실행 직전이나 화면에서 사라질 때 React가 호출한다.
+    return () => {
+      ignore = true
+    }
+  }, [id])
+
+  // 파일 선택·끌어다 놓기 둘 다 여기로 온다
+  async function handleFiles(files: FileList | null) {
+    const file = files?.[0] // 여러 개를 골라도 첫 번째만
+    if (!file || isUploading) return
+
+    // 서버에 보내기 전에 화면에서 먼저 확인 (최종 확인은 서버가 한 번 더 한다)
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+      setUploadError('PDF 파일만 올릴 수 있어요')
+      return
+    }
+    if (file.size > MAX_FILE_SIZE) {
+      setUploadError('20MB 이하 PDF만 올릴 수 있어요')
+      return
+    }
+
+    setUploadError(null)
+    setIsUploading(true)
+    try {
+      const doc = await uploadDocument(file)
+      // 새 문서를 목록 맨 앞에 추가 → 화면에 바로 나타난다 (목록을 다시 불러오지 않아도 됨)
+      setDocuments((prev) => [doc, ...prev])
+    } catch (e) {
+      // uploadDocument가 던진 Error의 문구를 그대로 보여 준다
+      setUploadError(e instanceof Error ? e.message : '업로드에 실패했어요. 다시 시도해 주세요.')
+    } finally {
+      // 성공·실패 상관없이 실행. 같은 파일을 다시 골라도 onChange가 일어나도록 input을 비운다
+      setIsUploading(false)
+      if (fileInputRef.current) fileInputRef.current.value = ''
+    }
+  }
+
+  // 끌어다 놓기: dragover에서 preventDefault를 해야 브라우저가 "여기에 놓아도 된다"고 판단한다.
+  // (안 하면 PDF를 놓았을 때 브라우저가 그 파일을 새 탭처럼 열어 버린다)
+  function handleDragOver(e: DragEvent<HTMLElement>) {
+    e.preventDefault()
+    setIsDragging(true)
+  }
+
+  function handleDrop(e: DragEvent<HTMLElement>) {
+    e.preventDefault()
+    setIsDragging(false)
+    handleFiles(e.dataTransfer.files)
+  }
 
   return (
-    <ComingSoon
-      title={group ? `${group.name} · 문서` : '그룹 문서'}
-      description="문서 업로드와 문서 목록 화면은 다음 단계에서 만들어요."
-    />
+    <div className={styles.page}>
+      <header>
+        <p className={styles.label}>스터디 그룹</p>
+        {/* group?.name: group이 null이면 에러 대신 undefined → 아무것도 안 그림 (데이터 오기 전) */}
+        <h1 className={styles.title}>{group?.name}</h1>
+      </header>
+
+      {/* 탭 */}
+      <nav className={styles.tabs}>
+        {TABS.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            className={tab.id === activeTab ? `${styles.tab} ${styles.activeTab}` : styles.tab}
+            // onClick: 클릭하면 실행할 함수. () => ... 로 감싸야 "클릭할 때" 실행된다.
+            onClick={() => setActiveTab(tab.id)}
+          >
+            {tab.label}
+            {!tab.ready && <span className={styles.soon}>예정</span>}
+          </button>
+        ))}
+      </nav>
+
+      {activeTab === 'documents' ? (
+        <>
+          {/* 업로드 영역: 파일 선택 버튼 또는 끌어다 놓기 → POST /api/documents */}
+          <section
+            className={isDragging ? `${styles.upload} ${styles.uploadDragging}` : styles.upload}
+            onDragOver={handleDragOver}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={handleDrop}
+          >
+            <p className={styles.uploadTitle}>PDF 파일을 여기로 끌어다 놓으세요</p>
+            <p className={styles.uploadSub}>
+              {isUploading
+                ? '문서를 올리고 글자를 읽는 중이에요…'
+                : '올린 문서는 AI가 읽고 질문에 답할 수 있게 준비해요 · 20MB 이하'}
+            </p>
+            {/* 진짜 파일 선택 창은 이 input이 연다. 기본 모양이 투박해서 숨기고, 아래 버튼으로 대신 누른다 */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/pdf,.pdf"
+              hidden
+              onChange={(e) => handleFiles(e.target.files)}
+            />
+            <button
+              type="button"
+              className={styles.uploadButton}
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isUploading}
+            >
+              {isUploading ? '올리는 중…' : '파일 선택'}
+            </button>
+            {uploadError && <p className={styles.uploadError}>{uploadError}</p>}
+          </section>
+
+          <section>
+            <h2 className={styles.sectionTitle}>문서 {documents.length}개</h2>
+            {/* 칸 제목. 아래 행과 같은 .row 격자를 써서 칸 위치가 맞는다 */}
+            <div className={`${styles.row} ${styles.headerRow}`}>
+              <span>파일명</span>
+              <span>올린 사람</span>
+              <span>날짜</span>
+              <span className={styles.statusCell}>상태</span>
+            </div>
+            <ul className={styles.list}>
+              {documents.map((doc) => (
+                // 컴포넌트에 key를 줄 때도 똑같이 쓴다. doc 객체 하나를 통째로 props로 넘긴다.
+                <DocumentRow key={doc.id} doc={doc} />
+              ))}
+            </ul>
+            {documents.length === 0 && <p className={styles.empty}>아직 올린 문서가 없어요.</p>}
+          </section>
+        </>
+      ) : (
+        <section className={styles.placeholder}>
+          {activeTab === 'quiz' ? '퀴즈' : '학습 현황'} · 다음 단계에서 추가 예정
+        </section>
+      )}
+    </div>
+  )
+}
+
+// 문서 목록의 한 줄: 파일명 / 올린 사람 / 날짜 / 상태 네 칸. 이 화면에서만 쓰므로 같은 파일 안에 둔다.
+function DocumentRow({ doc }: { doc: GroupDocument }) {
+  // 네 칸의 내용. 완료 문서는 Link로, 나머지는 div로 감싸므로 내용을 한 번만 만들어 둔다.
+  const cells = (
+    <>
+      {/* 1칸: 파일명 (처리 중이면 진행률 막대, 실패면 실패 이유를 아래에) */}
+      <div className={styles.nameCell}>
+        <p className={styles.rowMain}>{doc.fileName}</p>
+
+        {doc.status === 'PROCESSING' && (
+          <div className={styles.progress}>
+            <div className={styles.progressTrack}>
+              {/* style={{ }}: 값이 바뀌는 스타일은 CSS 파일 대신 여기서 직접 준다.
+                  바깥 {}는 "JS 값", 안쪽 {}는 "객체" */}
+              <div className={styles.progressFill} style={{ width: `${doc.progress ?? 0}%` }} />
+            </div>
+            <span className={styles.progressText}>{doc.progress ?? 0}%</span>
+          </div>
+        )}
+
+        {doc.status === 'FAILED' && <p className={styles.error}>{doc.errorMessage}</p>}
+      </div>
+
+      {/* 2칸: 올린 사람, 3칸: 날짜 */}
+      <span className={styles.cell}>{doc.uploaderName}</span>
+      <span className={styles.cell}>{formatMonthDot(doc.uploadedAt)}</span>
+
+      {/* 4칸: 상태 (실패면 다시 시도 버튼도). 다시 시도는 지금은 모양만 → 백엔드가 생기면 재처리 API 호출 */}
+      <div className={styles.statusCell}>
+        {doc.status === 'FAILED' && (
+          <button type="button" className={styles.retryButton}>
+            다시 시도
+          </button>
+        )}
+        <StatusBadge status={doc.status} />
+      </div>
+    </>
+  )
+
+  return (
+    <li>
+      {doc.status === 'DONE' ? (
+        // 완료된 문서만 문서 상세(채팅) 화면으로 이동
+        <Link to={`/documents/${doc.id}`} className={`${styles.row} ${styles.clickable}`}>
+          {cells}
+        </Link>
+      ) : (
+        <div className={styles.row}>{cells}</div>
+      )}
+    </li>
   )
 }
 

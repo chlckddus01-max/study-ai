@@ -1,0 +1,147 @@
+/* 채팅 영역: 위 메시지 목록(스크롤) + 아래 입력창(고정) */
+.chat {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.messages {
+  flex: 1;
+  overflow-y: auto; /* 메시지가 많아지면 이 영역만 스크롤 */
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 24px;
+}
+
+/* 내 질문: 오른쪽 먹색 말풍선 */
+.userBubble {
+  align-self: flex-end;
+  max-width: 80%;
+  padding: 10px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 14px;
+  white-space: pre-wrap; /* Shift+Enter로 넣은 줄바꿈을 그대로 보여 줌 */
+}
+
+/* AI 답변: 말풍선 없이 이름 + 본문 + 출처 칩 */
+.aiName {
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.aiDot {
+  color: var(--ink);
+}
+
+.answerText {
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.cursor {
+  display: inline-block;
+  width: 7px;
+  height: 15px;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: var(--accent);
+  animation: blink 1s steps(1) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.sourceChip {
+  padding: 2px 8px;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.sourceChip:hover {
+  background: var(--accent-soft);
+}
+
+/* 입력창 */
+.inputArea {
+  flex-shrink: 0;
+  padding: 14px 20px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.inputBox {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.inputBox:focus-within {
+  border-color: var(--accent);
+}
+
+.textarea {
+  flex: 1;
+  resize: none;
+  border: none;
+  outline: none;
+  padding: 4px 6px;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.textarea:disabled {
+  color: var(--muted);
+}
+
+.sendButton {
+  flex-shrink: 0;
+  padding: 7px 14px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--surface);
+}
+
+.sendButton:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.sendButton:disabled {
+  background: var(--disabled);
+  cursor: not-allowed;
+}
+
+.hint {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}

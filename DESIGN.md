@@ -89,5 +89,5 @@
 
 ## 6. 다른 화면 (구현은 나중에)
 
-- SCR-001 문서 업로드 `/groups/:groupId/documents`: 업로드 영역(점선 `--accent-border`, 배경 `--bg-subtle`), 탭(문서 / 퀴즈 예정 / 학습 현황 예정), 선 구분 목록, 처리 중은 진행률 막대
+- SCR-001 문서 업로드 `/groups/:groupId/documents`: 업로드 영역(점선 `--accent-border`, 배경 `--bg-subtle`), 탭(문서 / 퀴즈 예정 / 학습 현황 예정), 선 구분 목록(칸: 파일명 / 올린 사람 / 날짜 `MM.DD` / 상태, 실패는 "다시 시도" 버튼), 처리 중은 진행률 막대
 - SCR-002 문서 상세 + 채팅 `/documents/:documentId`: 상단 바 + 왼쪽 PDF 뷰어(출처 문단 `--highlight`) + 오른쪽 채팅(내 질문 말풍선 `--ink`, AI 답변은 말풍선 없이 "study·ai" 이름 + 본문 + 출처 칩)

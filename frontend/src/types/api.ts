@@ -32,3 +32,34 @@ export type LastStudy = {
   groupName: string
   lastQuestion: string
 }
+
+// GET /api/groups/:groupId/documents (API 미정, 지금은 목업)
+// ?: 있어도 되고 없어도 되는 "선택" 필드. 상태에 따라 필요한 값만 채운다.
+export type GroupDocument = {
+  id: number
+  fileName: string
+  uploaderName: string // 올린 사람
+  uploadedAt: string
+  pageCount: number
+  status: DocumentStatus
+  progress?: number // PROCESSING일 때 진행률 0~100
+  errorMessage?: string // FAILED일 때 실패 이유
+}
+
+// GET /api/documents/:documentId (API 미정, 지금은 목업)
+export type DocumentDetail = {
+  id: number
+  fileName: string
+  groupId: number
+  groupName: string
+  pageCount: number
+  fileUrl: string // PDF 파일 주소
+}
+
+// 채팅 메시지 한 개. role로 "내 질문"과 "AI 답변"을 구분한다.
+export type ChatMessage = {
+  id: number
+  role: 'user' | 'assistant'
+  text: string
+  sources?: number[] // AI 답변의 출처 페이지 번호 (예: [12, 15])
+}

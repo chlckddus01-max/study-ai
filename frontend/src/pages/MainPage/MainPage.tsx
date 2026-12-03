@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { fetchLastStudy, fetchRecentDocuments, fetchRecentQuestions } from '../../api/mainApi'
 import StatusBadge from '../../components/StatusBadge/StatusBadge'
 import type { LastStudy, RecentDocument, RecentQuestion } from '../../types/api'
-import { formatMonthDay, formatToday } from '../../utils/date'
+import { formatMonthDot, formatToday } from '../../utils/date'
 import styles from './MainPage.module.css'
 
 // 메인 화면 (DESIGN.md 5절, SCR-000). 데이터는 api/mainApi.ts의 함수로 가져온다.
@@ -55,7 +55,7 @@ function MainPage() {
                   <div className={styles.rowText}>
                     <p className={styles.rowMain}>{doc.fileName}</p>
                     <p className={styles.rowSub}>
-                      {doc.groupName} · {formatMonthDay(doc.uploadedAt)}
+                      {doc.groupName} · {formatMonthDot(doc.uploadedAt)}
                     </p>
                   </div>
                   <StatusBadge status={doc.status} />
