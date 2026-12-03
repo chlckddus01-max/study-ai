@@ -27,6 +27,7 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-data-redis'
 	implementation 'org.springframework.ai:spring-ai-starter-model-openai'
 	implementation 'org.springframework.ai:spring-ai-starter-vector-store-pgvector'
+	implementation 'org.springframework.ai:spring-ai-pdf-document-reader'
 	runtimeOnly 'org.postgresql:postgresql'
 	// macOS(Apple Silicon)에서 Redis 클라이언트(Netty)의 DNS 경고 로그 제거용. 다른 OS에서는 로드되지 않아 무해함
 	runtimeOnly 'io.netty:netty-resolver-dns-native-macos::osx-aarch_64'

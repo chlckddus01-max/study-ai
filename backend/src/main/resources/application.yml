@@ -23,6 +23,11 @@ spring:
       hibernate:
         format_sql: true
 
+  servlet:
+    multipart:
+      max-file-size: 20MB      # 이보다 크면 MaxUploadSizeExceededException → 413
+      max-request-size: 21MB   # 파일 + 폼 필드 전체
+
   data:
     redis:
       host: localhost
@@ -51,8 +56,16 @@ spring:
         distance-type: cosine-distance
         dimensions: ${AI_EMBEDDING_DIMENSIONS:1536}   # 임베딩 모델 출력 차원과 반드시 같아야 함
 
+app:
+  storage:
+    # 업로드한 PDF를 저장할 로컬 폴더 (실행 위치 기준 상대 경로, git 제외). 나중에 S3로 교체 예정
+    upload-dir: ${UPLOAD_DIR:uploads}
+
 server:
   port: 8080
+  tomcat:
+    # 제한을 넘는 업로드를 거절할 때 Tomcat이 연결을 끊지 않고 413 응답을 보낼 수 있게, 나머지 바이트를 읽어 버릴 최대 크기
+    max-swallow-size: 50MB
 
 management:
   endpoints:

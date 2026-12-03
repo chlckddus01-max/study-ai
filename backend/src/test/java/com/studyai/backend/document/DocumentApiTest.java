@@ -1,0 +1,167 @@
+package com.studyai.backend.document;
+
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * 업로드 → 저장 → 추출 → 조회를 실제 PostgreSQL(Docker)로 검증한다.
+ * 각 테스트는 @Transactional로 끝나면 롤백되어 개발 DB에 데이터가 남지 않는다.
+ */
+@SpringBootTest(properties = "GEMINI_API_KEY=test-dummy-key")
+@AutoConfigureMockMvc
+@Transactional
+class DocumentApiTest {
+
+    @TempDir
+    static Path uploadDir;
+
+    @DynamicPropertySource
+    static void uploadDir(DynamicPropertyRegistry registry) {
+        registry.add("app.storage.upload-dir", () -> uploadDir.toString());
+    }
+
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    DocumentPageRepository pageRepository;
+
+    @Test
+    void uploadExtractsTextPerPageKeepingPageNumbers() throws Exception {
+        // 1쪽, 3쪽에만 글자. 2쪽은 빈 페이지
+        byte[] pdf = pdf("Process and Thread", null, "Context Switching");
+
+        String body = mockMvc.perform(multipart("/api/documents").file(pdfFile("os.pdf", pdf)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.fileName").value("os.pdf"))
+                .andExpect(jsonPath("$.status").value("DONE"))
+                .andExpect(jsonPath("$.pageCount").value(3))
+                .andExpect(jsonPath("$.userId").value(1))
+                .andExpect(jsonPath("$.groupId").value(1))
+                .andReturn().getResponse().getContentAsString();
+        long id = Long.parseLong(body.replaceAll(".*\"id\":(\\d+).*", "$1"));
+
+        // 빈 2쪽은 건너뛰고, 1쪽·3쪽은 원래 페이지 번호 그대로 저장
+        assertThat(pageRepository.findByDocumentIdOrderByPageNumber(id))
+                .extracting(DocumentPage::getPageNumber)
+                .containsExactly(1, 3);
+
+        mockMvc.perform(get("/api/documents/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pages.length()").value(2))
+                .andExpect(jsonPath("$.pages[0].pageNumber").value(1))
+                .andExpect(jsonPath("$.pages[0].text").value("Process and Thread"))
+                .andExpect(jsonPath("$.pages[1].pageNumber").value(3))
+                .andExpect(jsonPath("$.pages[1].text").value("Context Switching"));
+
+        mockMvc.perform(get("/api/documents"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(id)); // 최신순 → 방금 올린 게 맨 앞
+
+        // 파일이 업로드 폴더에 저장됨
+        try (var files = Files.list(uploadDir)) {
+            assertThat(files.map(p -> p.getFileName().toString())).anyMatch(n -> n.startsWith(id + "_"));
+        }
+    }
+
+    @Test
+    void pdfWithoutTextIsFailed() throws Exception {
+        mockMvc.perform(multipart("/api/documents").file(pdfFile("scan.pdf", pdf(null, null))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("FAILED"))
+                .andExpect(jsonPath("$.errorMessage").value(containsString("글자를 읽지 못했어요")));
+    }
+
+    @Test
+    void brokenPdfIsFailed() throws Exception {
+        byte[] broken = "%PDF-1.7 this is not really a pdf".getBytes();
+        mockMvc.perform(multipart("/api/documents").file(pdfFile("broken.pdf", broken)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("FAILED"))
+                .andExpect(jsonPath("$.errorMessage").value(containsString("PDF를 읽지 못했어요")));
+
+        // 실패한 문서도 목록에 남는다
+        mockMvc.perform(get("/api/documents"))
+                .andExpect(jsonPath("$[*].status", hasItem("FAILED")));
+    }
+
+    @Test
+    void nonPdfIsRejected() throws Exception {
+        mockMvc.perform(multipart("/api/documents")
+                        .file(new MockMultipartFile("file", "notes.txt", "text/plain", "hello".getBytes())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("PDF 파일만 올릴 수 있어요"));
+
+        // 확장자만 .pdf인 가짜 파일
+        mockMvc.perform(multipart("/api/documents").file(pdfFile("fake.pdf", "hello".getBytes())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("PDF 파일만 올릴 수 있어요"));
+    }
+
+    @Test
+    void tooLargeIsRejected() throws Exception {
+        byte[] big = new byte[(int) DocumentService.MAX_FILE_SIZE + 1];
+        System.arraycopy("%PDF-".getBytes(), 0, big, 0, 5);
+        mockMvc.perform(multipart("/api/documents").file(pdfFile("big.pdf", big)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("20MB 이하 PDF만 올릴 수 있어요"));
+    }
+
+    @Test
+    void unknownDocumentIs404() throws Exception {
+        mockMvc.perform(get("/api/documents/{id}", 999_999_999))
+                .andExpect(status().isNotFound());
+    }
+
+    private static MockMultipartFile pdfFile(String name, byte[] content) {
+        return new MockMultipartFile("file", name, "application/pdf", content);
+    }
+
+    /** 페이지마다 한 줄씩 글을 쓴 PDF를 만든다. null이면 빈 페이지 */
+    private static byte[] pdf(String... pageTexts) throws IOException {
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            PDType1Font font = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+            for (String text : pageTexts) {
+                PDPage page = new PDPage();
+                doc.addPage(page);
+                if (text != null) {
+                    try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
+                        cs.beginText();
+                        cs.setFont(font, 14);
+                        cs.newLineAtOffset(72, 700);
+                        cs.showText(text);
+                        cs.endText();
+                    }
+                }
+            }
+            doc.save(out);
+            return out.toByteArray();
+        }
+    }
+}
