@@ -45,6 +45,10 @@ public class PdfTextExtractor {
         if (text == null) {
             return "";
         }
+        // 제어 문자 제거: 일부 PDF(암호화·특수 폰트)는 추출 텍스트에 NUL(\u0000) 같은 보이지 않는 문자가 섞여 나온다.
+        // PostgreSQL text 컬럼은 NUL을 저장하지 못해(invalid byte sequence 0x00) 저장 자체가 실패하므로 여기서 지운다.
+        // 줄바꿈(\n, \r)과 탭(\t)은 아래 정리에 필요하므로 남긴다.
+        text = text.replaceAll("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]", "");
         return text.lines()
                 .map(line -> line.replaceAll("[ \\t\\u00A0]+", " ").strip())
                 .reduce(new StringBuilder(), (sb, line) -> {

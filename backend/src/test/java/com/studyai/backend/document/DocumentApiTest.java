@@ -164,6 +164,13 @@ class DocumentApiTest {
         assertThat(served).isEqualTo(pdf); // 올린 파일과 바이트까지 같다
     }
 
+    @Test
+    void controlCharactersInExtractedTextAreRemoved() {
+        // 실제 사례: 암호화된 기출문제 PDF에서 NUL(0x00)이 섞여 나와 PostgreSQL 저장이 실패 → FAILED로 표시됐다
+        assertThat(PdfTextExtractor.normalize("Process\u0000 and\u0007 Thread\u001F\nnext\tline"))
+                .isEqualTo("Process and Thread\nnext line");
+    }
+
     private static MockMultipartFile pdfFile(String name, byte[] content) {
         return new MockMultipartFile("file", name, "application/pdf", content);
     }
