@@ -41,3 +41,7 @@ pnpm-debug.log*
 
 # 업로드 파일 (로컬 저장소)
 uploads/
+
+# Claude Code 작업용 worktree, 개인 설정
+.claude/worktrees/
+.claude/settings.local.json
