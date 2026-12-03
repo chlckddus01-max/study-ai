@@ -39,6 +39,7 @@ study-ai/
 - 완료: 문서 채팅 SSE(`POST /api/documents/{id}/chat`, RAG 전), PDF 업로드(`POST /api/documents`, 10MB, PDF만) → Spring AI PDF 리더로 페이지별 텍스트 추출 → `document_pages` 저장(페이지 번호 유지), 목록/상세 API. 원본 PDF는 `StorageService`(구현체 `DbStorageService`) → DB `document_files`(bytea)에 저장(로컬 `uploads/` 폴더는 더 이상 안 씀). userId/groupId는 1 고정
 - 완료: 문서 요약 `POST /api/documents/{id}/summary` (페이지를 15,000자 묶음으로 나눠 부분 요약 → 합쳐 최종 요약, `document_summaries`에 jsonb로 저장해 재사용), SCR-002 "요약 보기" 패널. PDF 원본 `GET /api/documents/{id}/file`
 - 완료: 무료 배포 준비 (프론트 Vercel / 백엔드 Render Docker 512MB / DB Neon). `application-prod.yml`(값은 전부 환경변수), `backend/Dockerfile`(JVM 메모리 옵션 실측 튜닝), CORS(`CORS_ALLOWED_ORIGINS`), 프론트 `VITE_API_BASE_URL`(`src/api/config.ts`의 `apiUrl()`로만 API 주소를 만든다), `frontend/vercel.json`(SPA 라우팅). 환경변수 목록은 README "배포"
+- 배포 완료 (2026-12-03): 프론트 https://study-ai-tawny-gamma.vercel.app (Vercel 팀 petitel), 백엔드 https://study-ai-backend-nul0.onrender.com (Render Oregon, Blueprint `render.yaml`), DB Neon `study-ai-us` (aws-us-west-2). Gemini가 싱가포르 서버 요청을 거부해 미국 지역 사용
 - 다음: 청킹·임베딩(pgvector) → RAG 답변 + 출처 페이지
 - git 저장소 초기화 완료 (main 브랜치, 2026-12-03 첫 커밋)
 

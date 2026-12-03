@@ -149,6 +149,9 @@ docker compose down      # 종료 (-v: 데이터 볼륨까지 삭제)
 
 ## 배포 (무료 구성)
 
+- 서비스: https://study-ai-tawny-gamma.vercel.app
+- 백엔드: https://study-ai-backend-nul0.onrender.com (`/actuator/health`)
+
 ```
 브라우저 ──▶ Vercel (프론트 정적 파일)
    │
