@@ -7,11 +7,13 @@
 - 그룹원별 퀴즈 점수, 오답 기록 등 학습 현황을 공유한다.
 
 ## 기술 스택
-- Backend: Java 21, Spring Boot 4.x, Spring AI 2.x (OpenAI), Spring Data JPA, Spring Data Redis, Gradle(Groovy)
+- Backend: Java 21, Spring Boot 4.x, Spring AI 2.x (OpenAI 스타터), Spring Data JPA, Spring Data Redis, Gradle(Groovy)
 - DB: PostgreSQL + pgvector (관계형 데이터 + 임베딩 벡터를 한 DB에서 관리), Redis (캐시, 작업 큐)
 - Frontend: React + TypeScript + Vite, TanStack Query, Zustand, React Router
 - Infra: Docker Compose (로컬) → AWS(EC2/RDS/S3), GitHub Actions CI/CD, Terraform, Prometheus/Grafana
 - Spring Security(JWT)는 인증 기능 구현 단계에서 추가 예정
+- AI 공급자: **개발은 Gemini(OpenAI 호환 엔드포인트), 이후 OpenAI 전환 예정.** Spring AI OpenAI 스타터를 그대로 쓰고 `base-url`/`api-key`/모델 이름만 Gemini로 지정한다. 전환 방법은 README의 "OpenAI로 전환하기"를 참고한다.
+  - 임베딩은 1536차원으로 고정했다(gemini-embedding-001 → `dimensions: 1536`, OpenAI text-embedding-3-small도 1536). pgvector HNSW 인덱스는 2000차원까지만 지원한다.
 
 ## 폴더 구조
 ```
@@ -25,20 +27,22 @@ study-ai/
 ## 로컬 실행
 - Backend: IntelliJ에서 BackendApplication 실행 (또는 `cd backend && ./gradlew bootRun`), 확인: http://localhost:8080/api/hello, /actuator/health
 - Frontend: `cd frontend && npm run dev` → http://localhost:5173 (Vite proxy로 `/api` → 8080)
-- DB/Redis: Docker 설치 후 `docker compose up -d` (아직 미사용)
-- Spring AI 추가 이후에는 환경변수 OPENAI_API_KEY 필요
+- DB/Redis: `docker compose up -d` (Postgres는 5433, Redis는 6379). Docker CLI 경로는 `~/.docker/bin`
+- 설정값은 루트 `.env`에서 읽는다(`spring.config.import`). AI 키는 `GEMINI_API_KEY`(`.env` 또는 OS 환경변수)
+- AI 연결 확인: `GET /api/ai/test?q=질문`
 
 ## 현재 진행 상황 (2026-12-03 기준)
 - 완료: backend 기본 세팅 (Boot 4.2.0, Java 21 / Web, Actuator, Validation, Lombok, DevTools만), `GET /api/hello` + MockMvc 테스트
 - 완료: frontend 기본 세팅 (Vite 8 + React 19 + TS), 첫 화면에서 `/api/hello` 호출해 메시지 표시
 - 프론트-백 연동은 CORS 대신 Vite 개발 서버 프록시 사용 (`frontend/vite.config.ts`, `BACKEND_URL` 환경변수로 대상 변경 가능)
-- 다음: Docker 설치 → postgres/redis 실행 → JPA, PostgreSQL, Redis, Spring AI(OpenAI, PGvector) 의존성과 yml 설정 추가 → PDF 업로드→질문→답변
+- 완료: Docker로 postgres(pgvector)/redis 실행, JPA·PostgreSQL·Redis·Spring AI 2.1.0(OpenAI, PGvector) 의존성과 yml 설정 추가, `/actuator/health`에서 db·redis UP 확인, `GET /api/ai/test` 추가
+- 다음: PDF 업로드 → 텍스트 추출·청킹·임베딩 → 질문 → 답변
 - git 저장소 초기화 완료 (main 브랜치, 2026-12-03 첫 커밋)
 
 ## 로컬 환경 주의사항
 - 다른 프로젝트(petitel)가 8080/5173/5174 포트를 쓰고 있을 수 있음. 실행 전 `lsof -nP -iTCP:<port> -sTCP:LISTEN`으로 확인하고, 다른 프로젝트 프로세스는 종료하지 말 것
   - 대체 실행: `./gradlew bootRun --args='--server.port=8081'`, `BACKEND_URL=http://localhost:8081 npx vite --port 5180 --strictPort`
-- Homebrew PostgreSQL이 5432를 사용 중 → Docker Postgres 띄우기 전에 중지하거나 `.env`의 POSTGRES_PORT 변경 필요
+- Homebrew PostgreSQL이 5432를 사용 중 → Docker Postgres는 `.env`의 `POSTGRES_PORT=5433`으로 띄운다
 - 기본 java가 26이지만 Gradle toolchain이 설치된 JDK 21을 사용함
 
 ## MVP 기능
