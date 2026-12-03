@@ -38,3 +38,6 @@ pnpm-debug.log*
 .env
 .env.*
 !.env.example
+
+# 업로드 파일 (로컬 저장소)
+uploads/

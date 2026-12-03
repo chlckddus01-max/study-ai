@@ -2,8 +2,70 @@ spring:
   application:
     name: backend
 
+  # 프로젝트 루트의 .env를 프로퍼티 파일로 읽는다. (없으면 무시)
+  # 실행 위치가 backend/(gradlew bootRun)이든 루트(IntelliJ)이든 찾을 수 있게 두 경로를 모두 지정.
+  # .env 값보다 OS 환경변수가 우선한다.
+  config:
+    import:
+      - optional:file:../.env[.properties]
+      - optional:file:.env[.properties]
+
+  datasource:
+    url: jdbc:postgresql://localhost:${POSTGRES_PORT:5433}/${POSTGRES_DB:studyai}
+    username: ${POSTGRES_USER:studyai}
+    password: ${POSTGRES_PASSWORD:studyai}
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update   # MVP 개발 단계. 스키마가 안정되면 Flyway + validate로 전환 예정
+    properties:
+      hibernate:
+        format_sql: true
+
+  servlet:
+    multipart:
+      max-file-size: 20MB      # 이보다 크면 MaxUploadSizeExceededException → 413
+      max-request-size: 21MB   # 파일 + 폼 필드 전체
+
+  data:
+    redis:
+      host: localhost
+      port: ${REDIS_PORT:6379}
+
+  ai:
+    # Spring AI OpenAI 스타터를 Gemini의 "OpenAI 호환 엔드포인트"에 연결한다.
+    # OpenAI로 전환할 때는 base-url, api-key, 모델 이름 3가지만 바꾸면 된다. (README의 "OpenAI로 전환하기" 참고)
+    openai:
+      base-url: ${AI_BASE_URL:https://generativelanguage.googleapis.com/v1beta/openai}
+      api-key: ${GEMINI_API_KEY}
+      chat:
+        options:
+          # 2026-12-03 기준 3.8/3.6/3.5-flash는 503(수요 폭주)이 잦아 안정적인 flash-lite를 기본값으로 둠
+          model: ${AI_CHAT_MODEL:gemini-3.5-flash-lite}
+      embedding:
+        options:
+          model: ${AI_EMBEDDING_MODEL:gemini-embedding-001}
+          # gemini-embedding-001 기본은 3072차원이지만, pgvector HNSW 인덱스는 2000차원까지만 지원.
+          # 1536으로 줄여 받는다. (OpenAI text-embedding-3-small과 같은 차원 → 전환 시 테이블 구조 유지)
+          dimensions: ${AI_EMBEDDING_DIMENSIONS:1536}
+    vectorstore:
+      pgvector:
+        initialize-schema: true   # vector 확장 + vector_store 테이블 자동 생성
+        index-type: hnsw
+        distance-type: cosine-distance
+        dimensions: ${AI_EMBEDDING_DIMENSIONS:1536}   # 임베딩 모델 출력 차원과 반드시 같아야 함
+
+app:
+  storage:
+    # 업로드한 PDF를 저장할 로컬 폴더 (실행 위치 기준 상대 경로, git 제외). 나중에 S3로 교체 예정
+    upload-dir: ${UPLOAD_DIR:uploads}
+
 server:
   port: 8080
+  tomcat:
+    # 제한을 넘는 업로드를 거절할 때 Tomcat이 연결을 끊지 않고 413 응답을 보낼 수 있게, 나머지 바이트를 읽어 버릴 최대 크기
+    max-swallow-size: 50MB
 
 management:
   endpoints:
@@ -13,5 +75,3 @@ management:
   endpoint:
     health:
       show-details: always
-
-# DB(PostgreSQL+pgvector), Redis, Spring AI(OpenAI) 설정은 Docker 세팅 후 의존성과 함께 추가 예정
