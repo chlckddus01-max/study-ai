@@ -11,6 +11,8 @@ AI 기반 스터디/학습 관리 플랫폼입니다.
 - [x] Docker로 PostgreSQL(pgvector), Redis 실행
 - [x] 백엔드에 JPA, PostgreSQL, Redis, Spring AI 2.1.0(OpenAI, PGvector) 의존성 추가 → `/actuator/health`에서 db·redis UP
 - [x] AI 연결 확인용 `GET /api/ai/test?q=질문` (**개발은 Gemini(OpenAI 호환), 이후 OpenAI 전환 예정**)
+- [x] 문서 채팅 SSE 스트리밍 (`POST /api/documents/{id}/chat`, RAG 전 일반 답변)
+- [x] PDF 업로드 → 페이지별 텍스트 추출 → DB 저장 (`uploads/`에 파일 저장, git 제외)
 - [ ] PDF 업로드 → 질문 → 답변까지 처음부터 끝까지 이어지는 최소 기능
 
 ## 기술 스택
@@ -120,6 +122,10 @@ BACKEND_URL=http://localhost:8081 npx vite --port 5180 --strictPort
 | GET | `/api/hello` | `{"message":"hello"}` | 연동 확인용 |
 | GET | `/actuator/health` | `{"status":"UP", ...}` | 서버 상태 (db, redis 포함) |
 | GET | `/api/ai/test?q=질문` | `{"question":"...","answer":"..."}` | LLM 연결 확인용 |
+| POST | `/api/documents/{id}/chat` | SSE (`token` 여러 번 → `done {"sources":[]}`, 실패 시 `error`) | 문서 채팅 (지금은 RAG 없이 일반 답변) |
+| POST | `/api/documents` | `201 {id, fileName, status, pageCount, uploadedAt, userId, groupId, errorMessage}` | PDF 업로드 (multipart `file`, PDF만, 20MB 이하 → 400/413). 페이지별 텍스트 추출까지 동기 처리 후 DONE/FAILED |
+| GET | `/api/documents` | 문서 목록 (최신순) | 지금은 그룹 구분 없이 전체 |
+| GET | `/api/documents/{id}` | 문서 정보 + `pages: [{pageNumber, text}]` | 상세 + 페이지별 추출 텍스트 |
 
 ## Docker 세팅
 
