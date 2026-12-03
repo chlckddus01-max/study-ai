@@ -1,5 +1,6 @@
 // 문서 상세 + 채팅 화면(SCR-002)이 쓰는 함수.
 // 문서 정보·PDF·채팅 답변은 진짜 백엔드 API, 이전 대화와 그룹 이름은 아직 목업이다.
+import { apiUrl } from './config'
 import { mockChatHistory } from '../mocks/chatData'
 import { mockGroups } from '../mocks/mainData'
 import type { ChatMessage, DocumentDetail, DocumentSummary } from '../types/api'
@@ -21,7 +22,7 @@ type DocumentDetailResponse = {
 // 없는 문서(404)이거나 서버에 닿지 못하면 null → 화면이 "문서를 찾을 수 없어요"를 보여 준다
 export async function fetchDocument(documentId: number): Promise<DocumentDetail | null> {
   try {
-    const res = await fetch(`/api/documents/${documentId}`)
+    const res = await fetch(apiUrl(`/api/documents/${documentId}`))
     if (!res.ok) return null
     const doc: DocumentDetailResponse = await res.json()
     return {
@@ -32,7 +33,7 @@ export async function fetchDocument(documentId: number): Promise<DocumentDetail 
       groupName: mockGroups.find((g) => g.id === doc.groupId)?.name ?? '',
       pageCount: doc.pageCount ?? 0,
       // 원본 PDF를 내려주는 주소. PDF 뷰어(react-pdf)가 이 주소로 파일을 읽는다 (Vite 프록시 → 백엔드)
-      fileUrl: `/api/documents/${documentId}/file`,
+      fileUrl: apiUrl(`/api/documents/${documentId}/file`),
     }
   } catch {
     return null
@@ -45,7 +46,7 @@ export async function fetchDocument(documentId: number): Promise<DocumentDetail 
 export async function createSummary(documentId: number): Promise<DocumentSummary> {
   let res: Response
   try {
-    res = await fetch(`/api/documents/${documentId}/summary`, { method: 'POST' })
+    res = await fetch(apiUrl(`/api/documents/${documentId}/summary`), { method: 'POST' })
   } catch {
     throw new Error('서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.')
   }
@@ -90,7 +91,7 @@ export async function askQuestion(
   }
 
   try {
-    const response = await fetch(`/api/documents/${documentId}/chat`, {
+    const response = await fetch(apiUrl(`/api/documents/${documentId}/chat`), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
       body: JSON.stringify({ question }),

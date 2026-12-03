@@ -1,8 +1,6 @@
 package com.studyai.backend.document;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.core.io.FileSystemResource;
-import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -51,12 +49,12 @@ public class DocumentController {
      * inline: 다운로드 창 대신 브라우저에서 바로 열기. 파일명은 한글이 깨지지 않게 UTF-8로 인코딩
      */
     @GetMapping("/{id}/file")
-    public ResponseEntity<Resource> file(@PathVariable Long id) {
+    public ResponseEntity<byte[]> file(@PathVariable Long id) {
         DocumentService.StoredFile file = documentService.findFile(id);
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.inline().filename(file.fileName(), StandardCharsets.UTF_8).build().toString())
-                .body(new FileSystemResource(file.path()));
+                .body(file.content());
     }
 }

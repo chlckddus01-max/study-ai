@@ -1,5 +1,6 @@
 // 그룹 문서 화면(SCR-001)이 쓰는 데이터 가져오기 함수.
 // 문서 목록과 업로드는 진짜 백엔드 API를 부르고, 그룹 정보는 아직 목업이다.
+import { apiUrl } from './config'
 import { mockGroups } from '../mocks/mainData'
 import type { DocumentStatus, Group, GroupDocument } from '../types/api'
 
@@ -43,7 +44,7 @@ function toGroupDocument(doc: DocumentResponse): GroupDocument {
 // 지금은 그룹 구분 없이 전체 목록이다. (백엔드가 모든 문서를 groupId=1로 저장하는 단계)
 // _groupId: 앞에 _를 붙이면 "아직 안 쓰는 매개변수"라는 뜻으로, TypeScript가 경고하지 않는다.
 export async function fetchGroupDocuments(_groupId: number): Promise<GroupDocument[]> {
-  const res = await fetch('/api/documents')
+  const res = await fetch(apiUrl('/api/documents'))
   if (!res.ok) throw new Error(`문서 목록을 불러오지 못했어요 (${res.status})`)
   const docs: DocumentResponse[] = await res.json()
   return docs.map(toGroupDocument)
@@ -51,14 +52,14 @@ export async function fetchGroupDocuments(_groupId: number): Promise<GroupDocume
 
 // POST /api/documents (multipart/form-data, 필드 이름 "file")
 // 서버가 텍스트 추출까지 끝낸 뒤 DONE 또는 FAILED 상태의 문서를 돌려준다.
-// 실패(400 PDF 아님, 413 20MB 초과 등)하면 서버가 준 message로 Error를 던진다 → 부르는 쪽에서 catch
+// 실패(400 PDF 아님, 413 10MB 초과 등)하면 서버가 준 message로 Error를 던진다 → 부르는 쪽에서 catch
 export async function uploadDocument(file: File): Promise<GroupDocument> {
   // FormData: 파일을 "폼으로 보내기" 형식으로 담는 상자.
   // Content-Type 헤더는 직접 쓰지 않는다. 브라우저가 파일 경계(boundary) 정보까지 넣어 자동으로 채운다.
   const form = new FormData()
   form.append('file', file)
 
-  const res = await fetch('/api/documents', { method: 'POST', body: form })
+  const res = await fetch(apiUrl('/api/documents'), { method: 'POST', body: form })
   if (!res.ok) {
     // 에러 응답 본문 {"message": "..."}에서 문구를 꺼낸다. JSON이 아니면(예: 프록시 502) 기본 문구
     const body = await res.json().catch(() => null)

@@ -1,25 +1,21 @@
 package com.studyai.backend.document;
 
+import com.studyai.backend.storage.DocumentFileRepository;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -40,19 +36,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Transactional
 class DocumentApiTest {
 
-    @TempDir
-    static Path uploadDir;
-
-    @DynamicPropertySource
-    static void uploadDir(DynamicPropertyRegistry registry) {
-        registry.add("app.storage.upload-dir", () -> uploadDir.toString());
-    }
-
     @Autowired
     MockMvc mockMvc;
 
     @Autowired
     DocumentPageRepository pageRepository;
+
+    @Autowired
+    DocumentFileRepository fileRepository;
 
     @Test
     void uploadExtractsTextPerPageKeepingPageNumbers() throws Exception {
@@ -86,10 +77,12 @@ class DocumentApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(id)); // 최신순 → 방금 올린 게 맨 앞
 
-        // 파일이 업로드 폴더에 저장됨
-        try (var files = Files.list(uploadDir)) {
-            assertThat(files.map(p -> p.getFileName().toString())).anyMatch(n -> n.startsWith(id + "_"));
-        }
+        // 원본 파일은 DB(document_files)에 바이트 그대로 저장됨
+        assertThat(fileRepository.findByDocumentId(id))
+                .hasValueSatisfying(f -> {
+                    assertThat(f.getContent()).isEqualTo(pdf);
+                    assertThat(f.getSize()).isEqualTo(pdf.length);
+                });
     }
 
     @Test
@@ -132,7 +125,7 @@ class DocumentApiTest {
         System.arraycopy("%PDF-".getBytes(), 0, big, 0, 5);
         mockMvc.perform(multipart("/api/documents").file(pdfFile("big.pdf", big)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("20MB 이하 PDF만 올릴 수 있어요"));
+                .andExpect(jsonPath("$.message").value("10MB 이하 PDF만 올릴 수 있어요"));
     }
 
     @Test

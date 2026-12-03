@@ -38,10 +38,10 @@ public class ApiExceptionHandler {
         return new ErrorResponse(e.getMessage());
     }
 
-    // spring.servlet.multipart.max-file-size(20MB)를 넘으면 컨트롤러에 오기 전에 이 예외가 난다
+    // spring.servlet.multipart.max-file-size(10MB)를 넘으면 컨트롤러에 오기 전에 이 예외가 난다
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     @ResponseStatus(HttpStatus.CONTENT_TOO_LARGE)
     public ErrorResponse tooLarge(MaxUploadSizeExceededException e) {
-        return new ErrorResponse("20MB 이하 PDF만 올릴 수 있어요");
+        return new ErrorResponse("10MB 이하 PDF만 올릴 수 있어요");
     }
 }

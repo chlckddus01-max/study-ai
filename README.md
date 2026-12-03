@@ -12,8 +12,9 @@ AI 기반 스터디/학습 관리 플랫폼입니다.
 - [x] 백엔드에 JPA, PostgreSQL, Redis, Spring AI 2.1.0(OpenAI, PGvector) 의존성 추가 → `/actuator/health`에서 db·redis UP
 - [x] AI 연결 확인용 `GET /api/ai/test?q=질문` (**개발은 Gemini(OpenAI 호환), 이후 OpenAI 전환 예정**)
 - [x] 문서 채팅 SSE 스트리밍 (`POST /api/documents/{id}/chat`, RAG 전 일반 답변)
-- [x] PDF 업로드 → 페이지별 텍스트 추출 → DB 저장 (`uploads/`에 파일 저장, git 제외)
+- [x] PDF 업로드 → 페이지별 텍스트 추출 → DB 저장 (원본 PDF도 DB `document_files`에 저장)
 - [x] 문서 요약 (긴 문서는 나눠 요약 후 합치기, 결과 DB 저장) + SCR-002 "요약 보기"
+- [x] 무료 배포 준비: 프론트 Vercel, 백엔드 Render(Docker, 512MB), DB Neon (아래 "배포")
 - [ ] PDF 업로드 → 질문 → 답변까지 처음부터 끝까지 이어지는 최소 기능
 
 ## 기술 스택
@@ -124,7 +125,7 @@ BACKEND_URL=http://localhost:8081 npx vite --port 5180 --strictPort
 | GET | `/actuator/health` | `{"status":"UP", ...}` | 서버 상태 (db, redis 포함) |
 | GET | `/api/ai/test?q=질문` | `{"question":"...","answer":"..."}` | LLM 연결 확인용 |
 | POST | `/api/documents/{id}/chat` | SSE (`token` 여러 번 → `done {"sources":[]}`, 실패 시 `error`) | 문서 채팅 (지금은 RAG 없이 일반 답변) |
-| POST | `/api/documents` | `201 {id, fileName, status, pageCount, uploadedAt, userId, groupId, errorMessage}` | PDF 업로드 (multipart `file`, PDF만, 20MB 이하 → 400/413). 페이지별 텍스트 추출까지 동기 처리 후 DONE/FAILED |
+| POST | `/api/documents` | `201 {id, fileName, status, pageCount, uploadedAt, userId, groupId, errorMessage}` | PDF 업로드 (multipart `file`, PDF만, 10MB 이하 → 400/413). 페이지별 텍스트 추출까지 동기 처리 후 DONE/FAILED |
 | GET | `/api/documents` | 문서 목록 (최신순) | 지금은 그룹 구분 없이 전체 |
 | GET | `/api/documents/{id}` | 문서 정보 + `pages: [{pageNumber, text}]` | 상세 + 페이지별 추출 텍스트 |
 | GET | `/api/documents/{id}/file` | 원본 PDF (`application/pdf`, inline) | PDF 뷰어용 |
@@ -145,6 +146,75 @@ docker compose down      # 종료 (-v: 데이터 볼륨까지 삭제)
 | Redis | `localhost:6379` | - |
 
 > 이 PC는 Homebrew PostgreSQL이 5432 포트를 이미 사용 중이라 Docker Postgres는 `POSTGRES_PORT=5433`으로 띄웁니다.
+
+## 배포 (무료 구성)
+
+```
+브라우저 ──▶ Vercel (프론트 정적 파일)
+   │
+   └─ /api 요청 (CORS) ──▶ Render (백엔드 Docker, 메모리 512MB) ──▶ Neon (PostgreSQL + pgvector, 1GB)
+                                         └──────────────────────▶ Gemini API
+```
+
+| 서비스 | 무엇 | 설정 |
+| --- | --- | --- |
+| Neon | DB | 프로젝트 생성 → 연결 정보 확인. `vector` 확장은 백엔드가 처음 뜰 때 자동 생성(`initialize-schema: true`) |
+| Render | 백엔드 | New → Web Service → GitHub 저장소, **Root Directory `backend`**, Runtime **Docker**(`backend/Dockerfile`), Instance Free, Health Check Path `/actuator/health` |
+| Vercel | 프론트 | New Project → GitHub 저장소, **Root Directory `frontend`**, Framework Vite (빌드 `npm run build`, 출력 `dist`) |
+
+**순서:** Neon 생성 → Render 배포(백엔드 주소 확인) → Vercel 배포(`VITE_API_BASE_URL`에 백엔드 주소) → Vercel 주소를 Render의 `CORS_ALLOWED_ORIGINS`에 넣고 재배포
+
+### 배포 환경변수
+
+**Render (백엔드)**
+
+| 이름 | 필수 | 예시 / 설명 |
+| --- | --- | --- |
+| `DATABASE_URL` | ✅ | `jdbc:postgresql://ep-xxx-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require` — Neon 연결 문자열 `postgresql://user:pw@host/db?...`에서 **`user:pw@`를 빼고 앞에 `jdbc:`** 를 붙인 형태 |
+| `DATABASE_USERNAME` | ✅ | Neon 역할 이름 (예: `neondb_owner`) |
+| `DATABASE_PASSWORD` | ✅ | Neon 비밀번호 |
+| `GEMINI_API_KEY` | ✅ | Gemini API 키 |
+| `CORS_ALLOWED_ORIGINS` | ✅ | `https://study-ai.vercel.app` — 쉼표로 여러 개, `*` 패턴 가능 (예: 미리보기 배포까지 `https://study-ai-*.vercel.app`) |
+| `SPRING_PROFILES_ACTIVE` | | Dockerfile 기본값 `prod`. 따로 넣지 않아도 됨 |
+| `PORT` | | Render가 자동으로 넣어 준다. 넣지 않기 |
+| `AI_CHAT_MODEL`, `AI_EMBEDDING_MODEL`, `AI_BASE_URL` | | 모델·공급자 바꿀 때만 ("OpenAI로 전환하기") |
+| `DB_POOL_SIZE` | | DB 연결 수, 기본 5 |
+| `JAVA_TOOL_OPTIONS` | | JVM 옵션을 바꿀 때만 (기본값은 Dockerfile) |
+
+**Vercel (프론트)**
+
+| 이름 | 필수 | 예시 / 설명 |
+| --- | --- | --- |
+| `VITE_API_BASE_URL` | ✅ | `https://study-ai-backend.onrender.com` (끝에 `/` 없어도 됨). **빌드할 때 코드에 박히는 값**이라 바꾼 뒤에는 Redeploy 필요. 비밀값을 `VITE_`로 만들지 말 것 (브라우저에 그대로 노출) |
+
+**Neon:** 등록할 환경변수 없음 (Render에 연결 정보를 넣는다)
+
+### 로컬과 배포의 차이
+
+| | 로컬 | 배포 |
+| --- | --- | --- |
+| 설정 | `application.yml` + 루트 `.env` | `application-prod.yml` (`SPRING_PROFILES_ACTIVE=prod`), 값은 전부 환경변수. 필수 값은 기본값이 없어 빠뜨리면 시작할 때 바로 실패 |
+| 프론트 → 백엔드 | `/api` → Vite 프록시 (같은 주소라 CORS 불필요) | `VITE_API_BASE_URL/api` → CORS |
+| Redis | Docker로 실행, health에 포함 | 아직 안 씀(캐시·큐 도입 전) → `management.health.redis.enabled=false`. 켜 두면 health가 DOWN이 돼 Render가 서버를 비정상으로 판단 |
+
+### PDF 저장: 로컬 폴더 → DB (`StorageService`)
+
+- **문제:** Render 무료 서버는 재시작·재배포 때 디스크가 초기화된다 → `uploads/` 폴더에 둔 PDF가 사라져 뷰어가 404
+- **해결:** 저장 방식을 `StorageService` 인터페이스로 분리하고, 구현체 `DbStorageService`가 PostgreSQL `document_files.content`(bytea)에 저장. 목록 조회 때 큰 바이트를 읽지 않도록 `documents`와 테이블을 나눔. 나중에 S3로 옮길 때는 구현체만 추가
+- **대가:** DB 용량(Neon 1GB)을 쓴다 → 업로드 제한 20MB → **10MB**
+
+### 메모리 512MB에 맞추기 (JVM 옵션)
+
+- **문제:** 기본에 가까운 설정(힙 55%)으로 `--memory=512m` 컨테이너에서 9.5MB·1,250쪽 PDF를 올리자 **RSS 557MB → OOM Kill(exit 137)**
+- **원인 측정(NMT):** 힙 257MB + 메타스페이스 93MB + 심볼 46MB + 코드·클래스 35MB ≈ 470MB, 그 밖에 glibc malloc arena ~90MB
+- **해결:** 힙 35%(약 180MB), 메타스페이스 150MB·코드 캐시 48MB 상한, 스레드 스택 512KB, SerialGC, `MALLOC_ARENA_MAX=2`, Tomcat 스레드 50개
+- **수치:** 대기 RSS 333MB, 9.5MB PDF 동시 업로드 2건 + 요약 + 채팅 후 **최대 447MB** (OOM 없음). 시작 2.5초
+
+### 무료 구성의 한계
+
+- Render 무료는 15분간 요청이 없으면 잠든다 → 첫 요청이 30초~1분 걸릴 수 있음
+- Neon 무료는 5분간 쓰지 않으면 DB가 잠든다 → 깨어날 때 첫 쿼리가 몇 초 느림 (`connection-timeout: 30s`로 여유)
+- 업로드·추출은 아직 요청 안에서 동기 처리 → 큰 PDF는 응답이 수 초 걸림 (비동기 처리 예정)
 
 ## AI 공급자: 개발은 Gemini(OpenAI 호환), 이후 OpenAI 전환 예정
 

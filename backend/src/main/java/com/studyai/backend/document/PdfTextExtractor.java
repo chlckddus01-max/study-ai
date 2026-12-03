@@ -3,11 +3,10 @@ package com.studyai.backend.document;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.springframework.ai.reader.pdf.PagePdfDocumentReader;
-import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.List;
 
 /** Spring AI PDF 리더로 페이지별 텍스트를 뽑는다. */
@@ -20,15 +19,15 @@ public class PdfTextExtractor {
     public record Result(int pageCount, List<PageText> pages) {
     }
 
-    public Result extract(Path pdfPath) throws IOException {
+    public Result extract(byte[] pdf) throws IOException {
         // 전체 페이지 수: 리더는 글자 없는 페이지를 건너뛰므로 PDFBox로 따로 센다.
         int pageCount;
-        try (PDDocument pdf = Loader.loadPDF(pdfPath.toFile())) {
-            pageCount = pdf.getNumberOfPages();
+        try (PDDocument doc = Loader.loadPDF(pdf)) {
+            pageCount = doc.getNumberOfPages();
         }
 
         // 기본 설정 = 1페이지당 Document 1개. 각 Document의 metadata["page_number"]에 원래 페이지 번호가 들어 있다.
-        PagePdfDocumentReader reader = new PagePdfDocumentReader(new FileSystemResource(pdfPath));
+        PagePdfDocumentReader reader = new PagePdfDocumentReader(new ByteArrayResource(pdf));
         List<PageText> pages = reader.get().stream()
                 .map(doc -> new PageText(
                         ((Number) doc.getMetadata().get(PagePdfDocumentReader.METADATA_START_PAGE_NUMBER)).intValue(),

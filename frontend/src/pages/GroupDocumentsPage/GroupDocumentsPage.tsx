@@ -10,7 +10,7 @@ import styles from './GroupDocumentsPage.module.css'
 // 탭 종류. 이 세 문자열 중 하나만 허용하는 유니온 타입 (DocumentStatus와 같은 방식)
 type Tab = 'documents' | 'quiz' | 'progress'
 
-const MAX_FILE_SIZE = 20 * 1024 * 1024 // 20MB (백엔드와 같은 제한. 미리 막아서 큰 파일을 보내는 시간을 아낀다)
+const MAX_FILE_SIZE = 10 * 1024 * 1024 // 10MB (백엔드와 같은 제한. 미리 막아서 큰 파일을 보내는 시간을 아낀다)
 
 const TABS: { id: Tab; label: string; ready: boolean }[] = [
   { id: 'documents', label: '문서', ready: true },
@@ -66,7 +66,7 @@ function GroupDocumentsPage() {
       return
     }
     if (file.size > MAX_FILE_SIZE) {
-      setUploadError('20MB 이하 PDF만 올릴 수 있어요')
+      setUploadError('10MB 이하 PDF만 올릴 수 있어요')
       return
     }
 
@@ -136,7 +136,7 @@ function GroupDocumentsPage() {
             <p className={styles.uploadSub}>
               {isUploading
                 ? '문서를 올리고 글자를 읽는 중이에요…'
-                : '올린 문서는 AI가 읽고 질문에 답할 수 있게 준비해요 · 20MB 이하'}
+                : '올린 문서는 AI가 읽고 질문에 답할 수 있게 준비해요 · 10MB 이하'}
             </p>
             {/* 진짜 파일 선택 창은 이 input이 연다. 기본 모양이 투박해서 숨기고, 아래 버튼으로 대신 누른다 */}
             <input

@@ -35,8 +35,6 @@ public class Document {
     @Column(nullable = false)
     private String fileName;      // 사용자가 올린 원래 파일명
 
-    private String storedPath;    // 서버에 저장된 경로 (uploads/…). 파일 저장 전 잠깐 null
-
     @Enumerated(EnumType.STRING)  // 숫자(0,1,2) 대신 이름으로 저장 → enum 순서를 바꿔도 안전
     @Column(nullable = false, length = 20)
     private DocumentStatus status;
@@ -62,10 +60,6 @@ public class Document {
         doc.userId = DEFAULT_USER_ID;
         doc.groupId = DEFAULT_GROUP_ID;
         return doc;
-    }
-
-    public void storedAt(String storedPath) {
-        this.storedPath = storedPath;
     }
 
     public void markDone(int pageCount) {

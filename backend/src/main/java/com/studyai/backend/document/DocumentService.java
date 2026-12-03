@@ -2,23 +2,20 @@ package com.studyai.backend.document;
 
 import com.studyai.backend.common.InvalidRequestException;
 import com.studyai.backend.common.NotFoundException;
+import com.studyai.backend.storage.StorageService;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.text.Normalizer;
 import java.util.Arrays;
 import java.util.List;
-import java.util.UUID;
 
 /**
- * 업로드 → 파일 저장 → 페이지별 텍스트 추출 → 상태 변경.
+ * 업로드 → 파일 저장(StorageService) → 페이지별 텍스트 추출 → 상태 변경.
  * 지금은 요청 안에서 동기로 처리한다. (나중에 Redis 작업 큐로 비동기 전환 예정)
  *
  * 메서드 전체를 하나의 트랜잭션으로 묶지 않은 이유: 추출이 실패해도 "FAILED" 상태는 DB에 남아야 하기 때문.
@@ -26,38 +23,29 @@ import java.util.UUID;
  */
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class DocumentService {
 
-    static final long MAX_FILE_SIZE = 20L * 1024 * 1024; // 20MB
+    // 무료 배포(Neon 1GB, Render 메모리 512MB)에 맞춘 제한. application.yml의 multipart 제한과 같이 바꿀 것
+    static final long MAX_FILE_SIZE = 10L * 1024 * 1024; // 10MB
+    static final String TOO_LARGE_MESSAGE = "10MB 이하 PDF만 올릴 수 있어요";
     private static final byte[] PDF_MAGIC = "%PDF-".getBytes(); // PDF 파일은 항상 이 5바이트로 시작
 
     private final DocumentRepository documentRepository;
     private final DocumentPageRepository pageRepository;
     private final PdfTextExtractor extractor;
-    private final Path uploadDir;
-
-    public DocumentService(DocumentRepository documentRepository,
-                           DocumentPageRepository pageRepository,
-                           PdfTextExtractor extractor,
-                           @Value("${app.storage.upload-dir}") String uploadDir) {
-        this.documentRepository = documentRepository;
-        this.pageRepository = pageRepository;
-        this.extractor = extractor;
-        this.uploadDir = Path.of(uploadDir).toAbsolutePath().normalize();
-    }
+    private final StorageService storage; // 실제 저장 위치는 구현체가 결정 (지금은 DB)
 
     public DocumentResponse upload(MultipartFile file) {
-        validate(file);
+        byte[] content = readAndValidate(file);
 
         // ① PROCESSING 상태로 먼저 저장 → id가 생긴다
         Document doc = documentRepository.save(Document.uploaded(cleanFileName(file.getOriginalFilename())));
 
-        // ② 파일 저장: uploads/{id}_{uuid}.pdf (원래 파일명은 겹치거나 이상한 문자가 있을 수 있어 쓰지 않음)
-        Path stored;
+        // ② 원본 파일 저장
         try {
-            stored = store(file, doc.getId());
-            doc.storedAt(stored.toString());
-        } catch (IOException e) {
+            storage.save(doc, content);
+        } catch (RuntimeException e) {
             log.error("파일 저장 실패 documentId={}", doc.getId(), e);
             doc.markFailed("파일을 저장하지 못했어요");
             return DocumentResponse.from(documentRepository.save(doc));
@@ -65,7 +53,7 @@ public class DocumentService {
 
         // ③ 페이지별 텍스트 추출 → document_pages에 저장 → DONE / FAILED
         try {
-            PdfTextExtractor.Result result = extractor.extract(stored);
+            PdfTextExtractor.Result result = extractor.extract(content);
             if (result.pages().isEmpty()) {
                 doc.markFailed("글자를 읽지 못했어요 (스캔 이미지일 수 있어요)");
             } else {
@@ -97,48 +85,42 @@ public class DocumentService {
         return DocumentDetailResponse.from(doc, pageRepository.findByDocumentIdOrderByPageNumber(id));
     }
 
-    /** 저장된 PDF 파일. 문서가 없거나 파일이 사라졌으면 404 */
+    /** 저장된 원본 PDF. 문서나 파일이 없으면 404 */
     public StoredFile findFile(Long id) {
         Document doc = documentRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("문서를 찾을 수 없어요: " + id));
-        if (doc.getStoredPath() == null || !Files.isRegularFile(Path.of(doc.getStoredPath()))) {
-            throw new NotFoundException("문서 파일을 찾을 수 없어요: " + id);
-        }
-        return new StoredFile(doc.getFileName(), Path.of(doc.getStoredPath()));
+        byte[] content = storage.load(id)
+                .orElseThrow(() -> new NotFoundException("문서 파일을 찾을 수 없어요: " + id));
+        return new StoredFile(doc.getFileName(), content);
     }
 
-    public record StoredFile(String fileName, Path path) {
+    public record StoredFile(String fileName, byte[] content) {
     }
 
-    private void validate(MultipartFile file) {
+    /** 파일을 한 번만 읽어서(최대 10MB) 검증·저장·추출에 같이 쓴다 */
+    private byte[] readAndValidate(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new InvalidRequestException("파일이 비어 있어요");
         }
         if (file.getSize() > MAX_FILE_SIZE) {
-            throw new InvalidRequestException("20MB 이하 PDF만 올릴 수 있어요");
+            throw new InvalidRequestException(TOO_LARGE_MESSAGE);
         }
         String name = file.getOriginalFilename();
         if (name == null || !name.toLowerCase().endsWith(".pdf")) {
             throw new InvalidRequestException("PDF 파일만 올릴 수 있어요");
         }
-        // 확장자만 .pdf로 바꾼 다른 파일을 막기 위해 실제 내용의 앞부분도 확인
-        try (InputStream in = file.getInputStream()) {
-            byte[] head = in.readNBytes(PDF_MAGIC.length);
-            if (!Arrays.equals(head, PDF_MAGIC)) {
-                throw new InvalidRequestException("PDF 파일만 올릴 수 있어요");
-            }
+        byte[] content;
+        try {
+            content = file.getBytes();
         } catch (IOException e) {
             throw new InvalidRequestException("파일을 읽지 못했어요");
         }
-    }
-
-    private Path store(MultipartFile file, Long documentId) throws IOException {
-        Files.createDirectories(uploadDir);
-        Path target = uploadDir.resolve(documentId + "_" + UUID.randomUUID() + ".pdf");
-        try (InputStream in = file.getInputStream()) {
-            Files.copy(in, target);
+        // 확장자만 .pdf로 바꾼 다른 파일을 막기 위해 실제 내용의 앞부분도 확인
+        if (content.length < PDF_MAGIC.length
+                || !Arrays.equals(Arrays.copyOf(content, PDF_MAGIC.length), PDF_MAGIC)) {
+            throw new InvalidRequestException("PDF 파일만 올릴 수 있어요");
         }
-        return target;
+        return content;
     }
 
     /**
