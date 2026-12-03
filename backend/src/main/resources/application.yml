@@ -36,7 +36,8 @@ spring:
       api-key: ${GEMINI_API_KEY}
       chat:
         options:
-          model: ${AI_CHAT_MODEL:gemini-3.8-flash}
+          # 2026-12-03 기준 3.8/3.6/3.5-flash는 503(수요 폭주)이 잦아 안정적인 flash-lite를 기본값으로 둠
+          model: ${AI_CHAT_MODEL:gemini-3.5-flash-lite}
       embedding:
         options:
           model: ${AI_EMBEDDING_MODEL:gemini-embedding-001}

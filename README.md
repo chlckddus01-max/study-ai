@@ -18,7 +18,7 @@ AI 기반 스터디/학습 관리 플랫폼입니다.
 | 영역 | 현재 적용 | 추가 예정 |
 | --- | --- | --- |
 | Backend | Java 21, Spring Boot 4.2.0, Gradle(Groovy), Web(MVC), Actuator, Validation, Lombok, DevTools, Spring Data JPA, Spring Data Redis, Spring AI 2.1.0 (OpenAI 스타터, PGvector) | Spring Security(JWT) |
-| AI | Gemini API (OpenAI 호환 엔드포인트) — 채팅 `gemini-3.8-flash`, 임베딩 `gemini-embedding-001`(1536차원) | OpenAI로 전환 |
+| AI | Gemini API (OpenAI 호환 엔드포인트) — 채팅 `gemini-3.5-flash-lite`, 임베딩 `gemini-embedding-001`(1536차원) | OpenAI로 전환 |
 | Frontend | React 19, TypeScript, Vite 8 | TanStack Query, Zustand, React Router |
 | Database | PostgreSQL 17 + pgvector, Redis 7 (Docker Compose) | |
 | Infra | Docker Compose (로컬) | AWS(EC2/RDS/S3), GitHub Actions, Terraform, Prometheus/Grafana |
@@ -147,9 +147,11 @@ docker compose down      # 종료 (-v: 데이터 볼륨까지 삭제)
 | --- | --- | --- |
 | Base URL | `https://generativelanguage.googleapis.com/v1beta/openai` | `spring.ai.openai.base-url` (`AI_BASE_URL`) |
 | API 키 | 환경변수 `GEMINI_API_KEY` | `spring.ai.openai.api-key` |
-| 채팅 모델 | `gemini-3.8-flash` | `spring.ai.openai.chat.options.model` (`AI_CHAT_MODEL`) |
+| 채팅 모델 | `gemini-3.5-flash-lite` | `spring.ai.openai.chat.options.model` (`AI_CHAT_MODEL`) |
 | 임베딩 모델 | `gemini-embedding-001` | `spring.ai.openai.embedding.options.model` (`AI_EMBEDDING_MODEL`) |
 | 임베딩 차원 | 1536 (기본 3072를 줄여서 받음) | `spring.ai.openai.embedding.options.dimensions`, `spring.ai.vectorstore.pgvector.dimensions` (`AI_EMBEDDING_DIMENSIONS`) |
+
+**채팅 모델로 `gemini-3.5-flash-lite`를 고른 이유:** 2026-12-03에 직접 확인해 보니 `gemini-3.8-flash`, `3.6-flash`, `3.5-flash`는 Google 쪽 수요 폭주로 503 응답이 이어졌고(첫 요청은 SDK 재시도까지 포함해 138초 대기 후 실패), `gemini-3.5-flash-lite`만 약 1초 안에 안정적으로 응답했습니다. 더 좋은 모델을 쓰려면 `.env`에 `AI_CHAT_MODEL=gemini-3.8-flash`를 넣으면 됩니다. (`gemini-2.5-flash`는 서비스 종료되어 404)
 
 **임베딩 1536차원으로 정한 이유:** pgvector의 HNSW 인덱스는 2000차원까지만 지원합니다. 그래서 gemini-embedding-001의 기본 3072차원 대신 1536차원으로 받습니다. OpenAI `text-embedding-3-small`도 1536차원이라, 전환할 때 `vector_store` 테이블 구조를 바꿀 필요가 없습니다.
 
