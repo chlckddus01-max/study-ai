@@ -12,8 +12,10 @@
 - Frontend: React + TypeScript + Vite, TanStack Query, Zustand, React Router
 - Infra: Docker Compose (로컬) → AWS(EC2/RDS/S3), GitHub Actions CI/CD, Terraform, Prometheus/Grafana
 - Spring Security(JWT)는 인증 기능 구현 단계에서 추가 예정
+- 테스트 전용 설정은 `backend/src/test/resources/application.properties` (임베딩을 동기 실행, 시작 시 재개 끔)
 - AI 공급자: **개발은 Gemini(OpenAI 호환 엔드포인트), 이후 OpenAI 전환 예정.** Spring AI OpenAI 스타터를 그대로 쓰고 `base-url`/`api-key`/모델 이름만 Gemini로 지정한다. 전환 방법은 README의 "OpenAI로 전환하기"를 참고한다.
-  - 임베딩은 1536차원으로 고정했다(gemini-embedding-001 → `dimensions: 1536`, OpenAI text-embedding-3-small도 1536). pgvector HNSW 인덱스는 2000차원까지만 지원한다.
+  - 임베딩은 768차원으로 고정했다(`app.ai.embedding.dimensions`, `schema.sql`의 `vector(768)`, `EmbeddingClient.DIMENSIONS` 셋이 같아야 함). OpenAI text-embedding-3-small도 `dimensions: 768` 지원
+  - 임베딩은 Spring AI `OpenAiEmbeddingModel`이 아니라 직접 만든 `OpenAiCompatibleEmbeddingModel`(RestClient)을 쓴다. Gemini 응답에 `usage`가 없어 Spring AI 2.1이 실패하기 때문 (`spring.ai.model.embedding=none`)
 
 ## 폴더 구조
 ```
@@ -31,7 +33,7 @@ study-ai/
 - 설정값은 루트 `.env`에서 읽는다(`spring.config.import`). AI 키는 `GEMINI_API_KEY`(`.env` 또는 OS 환경변수)
 - AI 연결 확인: `GET /api/ai/test?q=질문`
 
-## 현재 진행 상황 (2026-12-03 기준)
+## 현재 진행 상황 (2026-12-09 기준)
 - 완료: backend 기본 세팅 (Boot 4.2.0, Java 21 / Web, Actuator, Validation, Lombok, DevTools만), `GET /api/hello` + MockMvc 테스트
 - 완료: frontend 기본 세팅 (Vite 8 + React 19 + TS), 첫 화면에서 `/api/hello` 호출해 메시지 표시
 - 프론트-백 연동은 CORS 대신 Vite 개발 서버 프록시 사용 (`frontend/vite.config.ts`, `BACKEND_URL` 환경변수로 대상 변경 가능)
@@ -40,7 +42,8 @@ study-ai/
 - 완료: 문서 요약 `POST /api/documents/{id}/summary` (페이지를 15,000자 묶음으로 나눠 부분 요약 → 합쳐 최종 요약, `document_summaries`에 jsonb로 저장해 재사용), SCR-002 "요약 보기" 패널. PDF 원본 `GET /api/documents/{id}/file`
 - 완료: 무료 배포 준비 (프론트 Vercel / 백엔드 Render Docker 512MB / DB Neon). `application-prod.yml`(값은 전부 환경변수), `backend/Dockerfile`(JVM 메모리 옵션 실측 튜닝), CORS(`CORS_ALLOWED_ORIGINS`), 프론트 `VITE_API_BASE_URL`(`src/api/config.ts`의 `apiUrl()`로만 API 주소를 만든다), `frontend/vercel.json`(SPA 라우팅). 환경변수 목록은 README "배포"
 - 배포 완료 (2026-12-03): 프론트 https://study-ai-tawny-gamma.vercel.app (Vercel 팀 petitel), 백엔드 https://study-ai-backend-nul0.onrender.com (Render Oregon, Blueprint `render.yaml`), DB Neon `study-ai-us` (aws-us-west-2). Gemini가 싱가포르 서버 요청을 거부해 미국 지역 사용
-- 다음: 청킹·임베딩(pgvector) → RAG 답변 + 출처 페이지
+- 완료 (2026-12-09): RAG. 청킹(페이지 안 800/최대 1000자, 150자 겹침) → 임베딩(20개씩 묶음, 429면 재시도) → `document_chunks`(schema.sql, JdbcTemplate) → 같은 문서 안에서 상위 5개 검색(벡터 인덱스 없음) → 근거로만 답변(temperature 0.2), `sources`는 답변 속 "(N쪽)" 인용. 임베딩 전 `PageTextCleaner`(슬라이드 머리말 제거, "데 이 터"→"데이터"), 검색 후 50자 미만 조각은 뒤로(`preferSubstantialChunks`). 임베딩은 백그라운드(`EmbeddingJobQueue`, 스레드 1개) + `documents.progress`, 화면은 처리 중이면 2초 폴링. 기존 문서는 `POST /api/admin/embeddings/backfill`. 설명은 docs/rag.md
+- 다음: 배포 환경에 반영(배포 후 backfill 한 번) → 회원/그룹, 퀴즈
 - git 저장소 초기화 완료 (main 브랜치, 2026-12-03 첫 커밋)
 
 ## 로컬 환경 주의사항

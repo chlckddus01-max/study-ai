@@ -9,13 +9,14 @@ AI 기반 스터디/학습 관리 플랫폼입니다.
 - [x] 프론트엔드 기본 세팅 (Vite + React + TypeScript): 첫 화면에서 `/api/hello` 호출해 메시지 표시
 - [x] 프론트-백 연동: Vite 개발 서버 프록시 사용
 - [x] Docker로 PostgreSQL(pgvector), Redis 실행
-- [x] 백엔드에 JPA, PostgreSQL, Redis, Spring AI 2.1.0(OpenAI, PGvector) 의존성 추가 → `/actuator/health`에서 db·redis UP
+- [x] 백엔드에 JPA, PostgreSQL(pgvector), Redis, Spring AI 2.1.0(OpenAI) 의존성 추가 → `/actuator/health`에서 db·redis UP
 - [x] AI 연결 확인용 `GET /api/ai/test?q=질문` (**개발은 Gemini(OpenAI 호환), 이후 OpenAI 전환 예정**)
-- [x] 문서 채팅 SSE 스트리밍 (`POST /api/documents/{id}/chat`, RAG 전 일반 답변)
+- [x] 문서 채팅 SSE 스트리밍 (`POST /api/documents/{id}/chat`)
 - [x] PDF 업로드 → 페이지별 텍스트 추출 → DB 저장 (원본 PDF도 DB `document_files`에 저장)
 - [x] 문서 요약 (긴 문서는 나눠 요약 후 합치기, 결과 DB 저장) + SCR-002 "요약 보기"
 - [x] 무료 배포 준비: 프론트 Vercel, 백엔드 Render(Docker, 512MB), DB Neon (아래 "배포")
-- [ ] PDF 업로드 → 질문 → 답변까지 처음부터 끝까지 이어지는 최소 기능
+- [x] RAG: 청킹 → 임베딩 → pgvector 저장 → 같은 문서 안에서 검색 → 출처 페이지와 함께 답변
+- [x] 임베딩 백그라운드 처리, 진행률 표시, 실패 시 다시 시도
 
 ## 기술 스택
 
@@ -124,9 +125,11 @@ BACKEND_URL=http://localhost:8081 npx vite --port 5180 --strictPort
 | GET | `/api/hello` | `{"message":"hello"}` | 연동 확인용 |
 | GET | `/actuator/health` | `{"status":"UP", ...}` | 서버 상태 (db, redis 포함) |
 | GET | `/api/ai/test?q=질문` | `{"question":"...","answer":"..."}` | LLM 연결 확인용 |
-| POST | `/api/documents/{id}/chat` | SSE (`token` 여러 번 → `done {"sources":[]}`, 실패 시 `error`) | 문서 채팅 (지금은 RAG 없이 일반 답변) |
-| POST | `/api/documents` | `201 {id, fileName, status, pageCount, uploadedAt, userId, groupId, errorMessage}` | PDF 업로드 (multipart `file`, PDF만, 10MB 이하 → 400/413). 페이지별 텍스트 추출까지 동기 처리 후 DONE/FAILED |
-| GET | `/api/documents` | 문서 목록 (최신순) | 지금은 그룹 구분 없이 전체 |
+| POST | `/api/documents/{id}/chat` | SSE (`token` 여러 번 → `done {"sources":[3,5]}`, 실패 시 `error {"message"}`) | 문서 채팅 (RAG). 질문 최대 2000자. 근거가 없으면 "문서에서 찾지 못했어요" + `sources: []` |
+| POST | `/api/documents` | `201 {id, fileName, status, pageCount, uploadedAt, userId, groupId, errorMessage, progress}` | PDF 업로드 (multipart `file`, PDF만, 10MB 이하 → 400/413). 텍스트 추출까지 하고 바로 응답(PROCESSING, progress 10). 임베딩은 백그라운드 → 끝나면 DONE |
+| GET | `/api/documents` | 문서 목록 (최신순) | 지금은 그룹 구분 없이 전체. 처리 중인 문서는 `progress`(0~100) |
+| POST | `/api/documents/{id}/embeddings` | 문서 (PROCESSING) | 임베딩 다시 하기 ("다시 시도" 버튼). 처리 중이거나 글자 없는 문서는 400 |
+| POST | `/api/admin/embeddings/backfill` | `{"queued":[16,54]}` | RAG 이전에 올린 문서(조각 없음)를 한꺼번에 임베딩. 배포 후 한 번 실행 |
 | GET | `/api/documents/{id}` | 문서 정보 + `pages: [{pageNumber, text}]` | 상세 + 페이지별 추출 텍스트 |
 | GET | `/api/documents/{id}/file` | 원본 PDF (`application/pdf`, inline) | PDF 뷰어용 |
 | POST | `/api/documents/{id}/summary` | `{summary: [3~5줄], concepts: [{name, description}], chunkCount, createdAt, cached}` | 문서 요약. 처음엔 AI로 생성 후 저장, 이후엔 저장본 반환(`cached: true`). AI 실패 시 503 |
@@ -223,27 +226,39 @@ docker compose down      # 종료 (-v: 데이터 볼륨까지 삭제)
 
 - Render 무료는 15분간 요청이 없으면 잠든다 → 첫 요청이 30초~1분 걸릴 수 있음
 - Neon 무료는 5분간 쓰지 않으면 DB가 잠든다 → 깨어날 때 첫 쿼리가 몇 초 느림 (`connection-timeout: 30s`로 여유)
-- 업로드·추출은 아직 요청 안에서 동기 처리 → 큰 PDF는 응답이 수 초 걸림 (비동기 처리 예정)
+- 임베딩 작업 줄은 서버 메모리 안에 있다(스레드 1개) → 서버가 여러 대가 되면 Redis 작업 큐로 옮길 자리. 서버가 재시작되면 PROCESSING 문서를 찾아 다시 넣는다
 
 ## AI 공급자: 개발은 Gemini(OpenAI 호환), 이후 OpenAI 전환 예정
 
 - 코드는 **Spring AI OpenAI 스타터**만 사용하고, 지금은 Gemini API의 [OpenAI 호환 엔드포인트](https://ai.google.dev/gemini-api/docs/openai)에 연결합니다.
 - 이유: 개발 중에는 무료 등급으로 비용 없이 쓰고, 나중에 **코드 수정 없이 설정만 바꿔** OpenAI로 전환하기 위해서입니다.
-- 컨트롤러·서비스는 `ChatClient`, `VectorStore` 같은 Spring AI 인터페이스에만 의존합니다.
+- 컨트롤러·서비스는 `ChatClient`, `EmbeddingModel` 같은 Spring AI 인터페이스에만 의존합니다.
+- 임베딩만 직접 구현한 `OpenAiCompatibleEmbeddingModel`을 씁니다([docs/rag.md](docs/rag.md)). 요청 형식이 OpenAI와 같아서 전환 방법은 같습니다.
 
 | 항목 | 현재 (Gemini) | 설정 키 |
 | --- | --- | --- |
 | Base URL | `https://generativelanguage.googleapis.com/v1beta/openai` | `spring.ai.openai.base-url` (`AI_BASE_URL`) |
 | API 키 | 환경변수 `GEMINI_API_KEY` | `spring.ai.openai.api-key` |
 | 채팅 모델 | `gemini-3.5-flash-lite` | `spring.ai.openai.chat.options.model` (`AI_CHAT_MODEL`) |
-| 임베딩 모델 | `gemini-embedding-001` | `spring.ai.openai.embedding.options.model` (`AI_EMBEDDING_MODEL`) |
-| 임베딩 차원 | 1536 (기본 3072를 줄여서 받음) | `spring.ai.openai.embedding.options.dimensions`, `spring.ai.vectorstore.pgvector.dimensions` (`AI_EMBEDDING_DIMENSIONS`) |
+| 임베딩 모델 | `gemini-embedding-001` | `app.ai.embedding.model` (`AI_EMBEDDING_MODEL`) |
+| 임베딩 차원 | 768 (기본 3072를 줄여서 받음) | `app.ai.embedding.dimensions` + `schema.sql`의 `vector(768)` + `EmbeddingClient.DIMENSIONS` (셋이 같아야 함) |
 
 **채팅 모델로 `gemini-3.5-flash-lite`를 고른 이유:** 2026-12-03에 직접 확인해 보니 `gemini-3.8-flash`, `3.6-flash`, `3.5-flash`는 Google 쪽 수요 폭주로 503 응답이 이어졌고(첫 요청은 SDK 재시도까지 포함해 138초 대기 후 실패), `gemini-3.5-flash-lite`만 약 1초 안에 안정적으로 응답했습니다. 더 좋은 모델을 쓰려면 `.env`에 `AI_CHAT_MODEL=gemini-3.8-flash`를 넣으면 됩니다. (`gemini-2.5-flash`는 서비스 종료되어 404)
 
-**임베딩 1536차원으로 정한 이유:** pgvector의 HNSW 인덱스는 2000차원까지만 지원합니다. 그래서 gemini-embedding-001의 기본 3072차원 대신 1536차원으로 받습니다. OpenAI `text-embedding-3-small`도 1536차원이라, 전환할 때 `vector_store` 테이블 구조를 바꿀 필요가 없습니다.
+**임베딩 768차원으로 정한 이유:** gemini-embedding-001은 MRL(Matryoshka) 방식으로 학습돼 앞쪽 차원만 잘라 써도 의미가 유지되고, Google이 권장하는 크기(3072/1536/768) 중 하나입니다. 768이면 벡터 하나가 3KB(3072면 12KB)라 Neon 무료 1GB에서 4배 많은 조각을 저장할 수 있습니다. OpenAI `text-embedding-3-small`도 `dimensions: 768`을 지원해서 전환할 때 테이블 구조를 바꾸지 않아도 됩니다.
 
 > 무료 등급은 분당·일일 요청 수 제한이 있고, 입력 데이터가 Google 서비스 개선에 쓰일 수 있습니다. 민감한 문서는 올리지 마세요.
+
+## RAG
+
+PDF를 페이지 안에서 800자 단위로 나눠 임베딩(gemini-embedding-001, 768차원)하고 pgvector에 저장한다. 질문하면 같은 문서 안에서 비슷한 조각 5개를 찾아 그 내용만 근거로 답하고, 근거 페이지를 출처로 표시한다. 임베딩은 백그라운드에서 처리하고 진행률을 보여 준다.
+
+주요 결정과 트러블슈팅은 [docs/rag.md](docs/rag.md)에 정리했다.
+- 같은 문서 안에서만 검색하고, 벡터 인덱스 없이 정확하게 비교한다
+- Gemini 응답에 `usage`가 없어 Spring AI 임베딩 모델 대신 직접 구현했다
+- 무료 등급 429 대응: 묶음 전송, 지수 백오프 재시도, 백그라운드 처리
+- 슬라이드 PDF의 머리말 반복과 글자 띄어 추출 문제를 정리해 검색 품질을 높였다
+- 512MB 컨테이너에서 60쪽 PDF를 처리할 때 최대 294MB, 조각당 저장 공간 약 3.9KB
 
 ### 문서 요약: 나눠서 요약하고 합치기 (map-reduce)
 
@@ -254,7 +269,7 @@ docker compose down      # 종료 (-v: 데이터 볼륨까지 삭제)
 
 ### OpenAI로 전환하기
 
-`application.yml`의 `spring.ai.openai` 아래 3가지(+ 키 이름)만 바꾸면 됩니다.
+`application.yml`의 `spring.ai.openai`(주소·키·채팅 모델)와 `app.ai.embedding.model`(임베딩 모델)만 바꾸면 됩니다.
 
 ```yaml
 spring:
@@ -265,14 +280,15 @@ spring:
       chat:
         options:
           model: gpt-4o-mini                     # ③ 채팅 모델 (사용할 OpenAI 모델로)
-      embedding:
-        options:
-          model: text-embedding-3-small          # ③ 임베딩 모델
-          dimensions: 1536                       # 그대로
+app:
+  ai:
+    embedding:
+      model: text-embedding-3-small              # ③ 임베딩 모델
+      dimensions: 768                            # 그대로 (text-embedding-3-small은 dimensions로 줄여 받기 지원)
 ```
 
 1. `.env`(또는 OS 환경변수)에 `OPENAI_API_KEY` 추가
 2. 위처럼 `base-url`, `api-key`, 모델 이름 변경 (yml을 고치지 않고 `AI_BASE_URL`, `AI_CHAT_MODEL`, `AI_EMBEDDING_MODEL` 환경변수로만 바꿔도 됨. 이때는 `api-key`에 OpenAI 키를 넣어야 함)
-3. **기존 벡터 데이터 재임베딩**: 차원은 같아도 모델이 다르면 벡터 공간이 달라서 기존 벡터와 비교할 수 없습니다. `vector_store` 테이블을 비우고(`TRUNCATE vector_store;`) 문서를 다시 임베딩해야 합니다.
-4. 차원이 다른 모델(예: `text-embedding-3-large` 3072)을 쓰려면 `dimensions`를 2000 이하로 지정하거나, 테이블을 다시 만들어야 합니다(`remove-existing-vector-store-table` 또는 수동 DROP).
+3. **기존 벡터 데이터 재임베딩**: 차원은 같아도 모델이 다르면 벡터 공간이 달라서 기존 벡터와 비교할 수 없습니다. `TRUNCATE document_chunks;` 후 `POST /api/admin/embeddings/backfill`로 다시 임베딩합니다.
+4. 차원을 바꾸려면 `app.ai.embedding.dimensions`, `schema.sql`의 `vector(768)`, `EmbeddingClient.DIMENSIONS`를 함께 바꾸고 `DROP TABLE document_chunks;` 후 재시작 → backfill.
 5. 확인: `GET /api/ai/test?q=안녕`
