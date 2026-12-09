@@ -72,8 +72,11 @@ export function fetchChatHistory(documentId: number): Promise<ChatMessage[]> {
 //   event:token            ← 답변 조각 (여러 번)
 //   data: {"text":"안녕"}
 //                          ← 빈 줄 = 이벤트 하나 끝
-//   event:done             ← 끝. 출처 목록 (지금은 RAG 전이라 [])
-//   data: {"sources":[]}
+//   event:done             ← 끝. 출처 페이지 번호 (문서에서 근거를 못 찾았으면 [])
+//   data: {"sources":[3,5]}
+//
+//   event:error            ← 실패. message는 화면에 그대로 보여 줄 수 있는 문장
+//   data: {"message":"이 문서는 아직 질문 준비(임베딩)가 안 됐어요"}
 //
 // 이 함수는 절대 실패(reject)하지 않는다. 실패하면 ChatPanel의 `await`에서 멈춰 입력 잠금이 안 풀리기 때문.
 // 대신 에러 문구를 onToken으로 채팅에 보여 주고 빈 출처([])로 끝낸다.
@@ -86,8 +89,9 @@ export async function askQuestion(
 ): Promise<number[]> {
   let receivedText = false // 답변 조각을 하나라도 받았는지 (에러 문구 앞에 줄바꿈을 넣을지 결정)
 
-  function showError() {
-    onToken((receivedText ? '\n\n' : '') + CHAT_ERROR_MESSAGE)
+  // message: 서버가 알려 준 이유. 없으면(네트워크 오류 등) 기본 문구
+  function showError(message: string = CHAT_ERROR_MESSAGE) {
+    onToken((receivedText ? '\n\n' : '') + message)
   }
 
   try {
@@ -138,7 +142,7 @@ export async function askQuestion(
           await reader.cancel() // 더 읽을 필요 없음
           return payload.sources ?? []
         } else if (eventName === 'error') {
-          showError()
+          showError(payload.message ?? CHAT_ERROR_MESSAGE)
           return []
         }
       }
