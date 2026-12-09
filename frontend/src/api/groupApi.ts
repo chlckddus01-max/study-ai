@@ -25,6 +25,7 @@ type DocumentResponse = {
   userId: number
   groupId: number
   errorMessage: string | null
+  progress: number | null // 처리 진행률 0~100 (PROCESSING일 때만 의미 있음)
 }
 
 // 백엔드 응답 → 화면에서 쓰는 모양
@@ -37,6 +38,7 @@ function toGroupDocument(doc: DocumentResponse): GroupDocument {
     pageCount: doc.pageCount ?? 0,
     status: doc.status,
     errorMessage: doc.errorMessage ?? undefined, // null → undefined (화면 타입은 "없으면 undefined")
+    progress: doc.progress ?? undefined,
   }
 }
 
@@ -51,7 +53,8 @@ export async function fetchGroupDocuments(_groupId: number): Promise<GroupDocume
 }
 
 // POST /api/documents (multipart/form-data, 필드 이름 "file")
-// 서버가 텍스트 추출까지 끝낸 뒤 DONE 또는 FAILED 상태의 문서를 돌려준다.
+// 서버는 텍스트 추출까지만 하고 바로 응답한다. 보통 PROCESSING(진행률 10%) 상태로 오고,
+// 임베딩(질문 준비)은 서버가 뒤에서 계속한다 → 목록을 다시 불러오면 진행률이 올라가 있다. 읽을 수 없는 PDF면 바로 FAILED.
 // 실패(400 PDF 아님, 413 10MB 초과 등)하면 서버가 준 message로 Error를 던진다 → 부르는 쪽에서 catch
 export async function uploadDocument(file: File): Promise<GroupDocument> {
   // FormData: 파일을 "폼으로 보내기" 형식으로 담는 상자.
@@ -64,6 +67,22 @@ export async function uploadDocument(file: File): Promise<GroupDocument> {
     // 에러 응답 본문 {"message": "..."}에서 문구를 꺼낸다. JSON이 아니면(예: 프록시 502) 기본 문구
     const body = await res.json().catch(() => null)
     throw new Error(body?.message ?? '업로드에 실패했어요. 다시 시도해 주세요.')
+  }
+  return toGroupDocument(await res.json())
+}
+
+// POST /api/documents/:documentId/embeddings — "다시 시도" 버튼
+// 임베딩(질문 준비)에 실패한 문서를 서버가 다시 처리하게 한다. 바로 PROCESSING 상태의 문서가 온다.
+export async function retryDocument(documentId: number): Promise<GroupDocument> {
+  let res: Response
+  try {
+    res = await fetch(apiUrl(`/api/documents/${documentId}/embeddings`), { method: 'POST' })
+  } catch {
+    throw new Error('서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.')
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => null)
+    throw new Error(body?.message ?? '다시 시도하지 못했어요. 잠시 후 다시 시도해 주세요.')
   }
   return toGroupDocument(await res.json())
 }

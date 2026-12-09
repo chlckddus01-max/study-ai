@@ -33,7 +33,7 @@ export type LastStudy = {
   lastQuestion: string
 }
 
-// GET /api/groups/:groupId/documents (API 미정, 지금은 목업)
+// GET /api/documents (화면용으로 바꾼 모양. groupApi.ts의 toGroupDocument 참고)
 // ?: 있어도 되고 없어도 되는 "선택" 필드. 상태에 따라 필요한 값만 채운다.
 export type GroupDocument = {
   id: number
@@ -42,7 +42,7 @@ export type GroupDocument = {
   uploadedAt: string
   pageCount: number
   status: DocumentStatus
-  progress?: number // PROCESSING일 때 진행률 0~100
+  progress?: number // PROCESSING일 때 진행률 0~100 (서버가 임베딩 진행에 따라 올린다)
   errorMessage?: string // FAILED일 때 실패 이유
 }
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import { Link, useParams } from 'react-router'
-import { fetchGroup, fetchGroupDocuments, uploadDocument } from '../../api/groupApi'
+import { fetchGroup, fetchGroupDocuments, retryDocument, uploadDocument } from '../../api/groupApi'
 import StatusBadge from '../../components/StatusBadge/StatusBadge'
 import type { Group, GroupDocument } from '../../types/api'
 import { formatMonthDot } from '../../utils/date'
@@ -54,6 +54,36 @@ function GroupDocumentsPage() {
       ignore = true
     }
   }, [id])
+
+  // ── 처리 중인 문서가 있으면 2초마다 목록을 다시 불러와 진행률을 갱신한다 (폴링) ──
+  // 서버가 "다 됐어요"라고 먼저 알려 주는 방법(SSE, 웹소켓)도 있지만, 몇 초 간격으로 묻는 방식이 가장 단순하다.
+  // 값이 아니라 "처리 중인 문서가 있는가"(true/false)를 지켜본다 → 진행률이 바뀔 때마다 타이머를 새로 만들지 않는다.
+  const hasProcessing = documents.some((d) => d.status === 'PROCESSING')
+  useEffect(() => {
+    if (!hasProcessing) return // 처리 중인 문서가 없으면 타이머를 만들지 않는다
+
+    // setInterval: 2000ms마다 안의 함수를 반복 실행
+    const timer = setInterval(() => {
+      fetchGroupDocuments(id)
+        .then(setDocuments)
+        .catch(() => {}) // 한 번 실패해도 다음 2초 뒤에 다시 시도하면 되므로 무시
+    }, 2000)
+    // 정리 함수: 처리 중인 문서가 없어지거나 화면을 떠나면 타이머를 멈춘다 (안 멈추면 계속 요청을 보낸다)
+    return () => clearInterval(timer)
+  }, [hasProcessing, id])
+
+  // "다시 시도" 버튼: 서버에 재처리를 요청하고, 응답(PROCESSING 상태)으로 그 줄만 바꿔 끼운다
+  // → hasProcessing이 true가 되면서 위의 폴링이 다시 시작된다
+  async function handleRetry(documentId: number) {
+    try {
+      const updated = await retryDocument(documentId)
+      setDocuments((prev) => prev.map((d) => (d.id === documentId ? updated : d)))
+    } catch (e) {
+      const message = e instanceof Error ? e.message : '다시 시도하지 못했어요.'
+      // 실패 이유를 그 줄의 에러 문구 자리에 보여 준다
+      setDocuments((prev) => prev.map((d) => (d.id === documentId ? { ...d, errorMessage: message } : d)))
+    }
+  }
 
   // 파일 선택·끌어다 놓기 둘 다 여기로 온다
   async function handleFiles(files: FileList | null) {
@@ -169,7 +199,7 @@ function GroupDocumentsPage() {
             <ul className={styles.list}>
               {documents.map((doc) => (
                 // 컴포넌트에 key를 줄 때도 똑같이 쓴다. doc 객체 하나를 통째로 props로 넘긴다.
-                <DocumentRow key={doc.id} doc={doc} />
+                <DocumentRow key={doc.id} doc={doc} onRetry={handleRetry} />
               ))}
             </ul>
             {documents.length === 0 && <p className={styles.empty}>아직 올린 문서가 없어요.</p>}
@@ -185,7 +215,8 @@ function GroupDocumentsPage() {
 }
 
 // 문서 목록의 한 줄: 파일명 / 올린 사람 / 날짜 / 상태 네 칸. 이 화면에서만 쓰므로 같은 파일 안에 둔다.
-function DocumentRow({ doc }: { doc: GroupDocument }) {
+// onRetry: "다시 시도"를 눌렀을 때 부를 함수. 목록 state는 부모가 가지고 있어서 부모의 함수를 받아 쓴다.
+function DocumentRow({ doc, onRetry }: { doc: GroupDocument; onRetry: (documentId: number) => void }) {
   // 네 칸의 내용. 완료 문서는 Link로, 나머지는 div로 감싸므로 내용을 한 번만 만들어 둔다.
   const cells = (
     <>
@@ -211,10 +242,10 @@ function DocumentRow({ doc }: { doc: GroupDocument }) {
       <span className={styles.cell}>{doc.uploaderName}</span>
       <span className={styles.cell}>{formatMonthDot(doc.uploadedAt)}</span>
 
-      {/* 4칸: 상태 (실패면 다시 시도 버튼도). 다시 시도는 지금은 모양만 → 백엔드가 생기면 재처리 API 호출 */}
+      {/* 4칸: 상태 (실패면 다시 시도 버튼도 → 서버에 재처리 요청) */}
       <div className={styles.statusCell}>
         {doc.status === 'FAILED' && (
-          <button type="button" className={styles.retryButton}>
+          <button type="button" className={styles.retryButton} onClick={() => onRetry(doc.id)}>
             다시 시도
           </button>
         )}
