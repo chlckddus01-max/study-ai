@@ -11,10 +11,12 @@ public record DocumentResponse(
         LocalDateTime uploadedAt,
         Long userId,
         Long groupId,
-        String errorMessage
+        String errorMessage,
+        Integer progress
 ) {
     public static DocumentResponse from(Document doc) {
         return new DocumentResponse(doc.getId(), doc.getFileName(), doc.getStatus(), doc.getPageCount(),
-                doc.getUploadedAt(), doc.getUserId(), doc.getGroupId(), doc.getErrorMessage());
+                doc.getUploadedAt(), doc.getUserId(), doc.getGroupId(), doc.getErrorMessage(),
+                doc.getProgress());
     }
 }

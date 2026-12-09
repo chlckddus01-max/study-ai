@@ -2,6 +2,7 @@ package com.studyai.backend.document;
 
 import com.studyai.backend.common.InvalidRequestException;
 import com.studyai.backend.common.NotFoundException;
+import com.studyai.backend.rag.EmbeddingJobQueue;
 import com.studyai.backend.storage.StorageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,7 +16,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * 업로드 → 파일 저장(StorageService) → 페이지별 텍스트 추출 → 상태 변경.
+ * 업로드 → 파일 저장 → 페이지별 텍스트 추출 → 임베딩 큐에 등록. 임베딩은 백그라운드에서 하고, 끝나면 DONE.
  * 지금은 요청 안에서 동기로 처리한다. (나중에 Redis 작업 큐로 비동기 전환 예정)
  *
  * 메서드 전체를 하나의 트랜잭션으로 묶지 않은 이유: 추출이 실패해도 "FAILED" 상태는 DB에 남아야 하기 때문.
@@ -35,6 +36,7 @@ public class DocumentService {
     private final DocumentPageRepository pageRepository;
     private final PdfTextExtractor extractor;
     private final StorageService storage; // 실제 저장 위치는 구현체가 결정 (지금은 DB)
+    private final EmbeddingJobQueue embeddingJobs;
 
     public DocumentResponse upload(MultipartFile file) {
         byte[] content = readAndValidate(file);
@@ -51,26 +53,32 @@ public class DocumentService {
             return DocumentResponse.from(documentRepository.save(doc));
         }
 
-        // ③ 페이지별 텍스트 추출 → document_pages에 저장 → DONE / FAILED
+        // ③ 페이지별 텍스트 추출 → document_pages에 저장
+        PdfTextExtractor.Result result;
         try {
-            PdfTextExtractor.Result result = extractor.extract(content);
+            result = extractor.extract(content);
             if (result.pages().isEmpty()) {
                 doc.markFailed("글자를 읽지 못했어요 (스캔 이미지일 수 있어요)");
-            } else {
-                Document owner = doc;
-                List<DocumentPage> pages = result.pages().stream()
-                        .map(p -> new DocumentPage(owner, p.pageNumber(), p.text()))
-                        .toList();
-                pageRepository.saveAll(pages); // 하나의 트랜잭션: 중간에 실패하면 모두 취소
-                doc.markDone(result.pageCount());
+                return DocumentResponse.from(documentRepository.save(doc));
             }
+            Document owner = doc;
+            List<DocumentPage> pages = result.pages().stream()
+                    .map(p -> new DocumentPage(owner, p.pageNumber(), p.text()))
+                    .toList();
+            pageRepository.saveAll(pages); // 하나의 트랜잭션: 중간에 실패하면 모두 취소
+            doc.markTextExtracted(result.pageCount());
         } catch (Exception | LinkageError e) {
             // LinkageError(NoClassDefFoundError 등)는 Exception이 아니라서 따로 잡는다.
             // 놓치면 문서가 PROCESSING 상태로 영원히 남는다.
             log.warn("텍스트 추출 실패 documentId={}: {}", doc.getId(), e.toString());
             doc.markFailed("PDF를 읽지 못했어요. 파일이 손상되었을 수 있어요");
+            return DocumentResponse.from(documentRepository.save(doc));
         }
-        return DocumentResponse.from(documentRepository.save(doc));
+
+        // ④ 임베딩은 백그라운드에서. 실패해도 페이지 텍스트가 남아 있어 임베딩만 다시 할 수 있다
+        Document saved = documentRepository.save(doc);
+        embeddingJobs.submit(saved.getId());
+        return DocumentResponse.from(saved);
     }
 
     public List<DocumentResponse> findAll() {

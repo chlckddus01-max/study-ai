@@ -28,6 +28,10 @@ public class Document {
     public static final long DEFAULT_USER_ID = 1L;
     public static final long DEFAULT_GROUP_ID = 1L;
 
+    public static final int EXTRACTED_PROGRESS = 10;
+
+    public static final String EMBEDDING_FAILED_MESSAGE = "질문 준비(임베딩)에 실패했어요. 다시 시도해 주세요";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY) // PostgreSQL이 1, 2, 3… 자동 증가
     private Long id;
@@ -43,6 +47,9 @@ public class Document {
 
     private String errorMessage;  // FAILED일 때 화면에 보여 줄 이유
 
+    // 0~100. 텍스트 추출 완료 = 10, 이후 임베딩 진행에 따라 증가
+    private Integer progress;
+
     @Column(nullable = false)
     private LocalDateTime uploadedAt;
 
@@ -56,20 +63,33 @@ public class Document {
         Document doc = new Document();
         doc.fileName = fileName;
         doc.status = DocumentStatus.PROCESSING;
+        doc.progress = 0;
         doc.uploadedAt = LocalDateTime.now();
         doc.userId = DEFAULT_USER_ID;
         doc.groupId = DEFAULT_GROUP_ID;
         return doc;
     }
 
-    public void markDone(int pageCount) {
-        this.status = DocumentStatus.DONE;
+    public void markTextExtracted(int pageCount) {
         this.pageCount = pageCount;
+        this.progress = EXTRACTED_PROGRESS;
+    }
+
+    public void markEmbeddingStarted() {
+        this.status = DocumentStatus.PROCESSING;
+        this.progress = EXTRACTED_PROGRESS;
+        this.errorMessage = null;
+    }
+
+    public void markDone() {
+        this.status = DocumentStatus.DONE;
+        this.progress = 100;
         this.errorMessage = null;
     }
 
     public void markFailed(String errorMessage) {
         this.status = DocumentStatus.FAILED;
+        this.progress = null;
         this.errorMessage = errorMessage;
     }
 }

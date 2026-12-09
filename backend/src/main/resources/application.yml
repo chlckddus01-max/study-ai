@@ -17,6 +17,7 @@ spring:
 
   jpa:
     open-in-view: false
+    defer-datasource-initialization: true
     hibernate:
       ddl-auto: update   # MVP 개발 단계. 스키마가 안정되면 Flyway + validate로 전환 예정
     properties:
@@ -43,20 +44,21 @@ spring:
         options:
           # 2026-12-03 기준 3.8/3.6/3.5-flash는 503(수요 폭주)이 잦아 안정적인 flash-lite를 기본값으로 둠
           model: ${AI_CHAT_MODEL:gemini-3.5-flash-lite}
-      embedding:
-        options:
-          model: ${AI_EMBEDDING_MODEL:gemini-embedding-001}
-          # gemini-embedding-001 기본은 3072차원이지만, pgvector HNSW 인덱스는 2000차원까지만 지원.
-          # 1536으로 줄여 받는다. (OpenAI text-embedding-3-small과 같은 차원 → 전환 시 테이블 구조 유지)
-          dimensions: ${AI_EMBEDDING_DIMENSIONS:1536}
-    vectorstore:
-      pgvector:
-        initialize-schema: true   # vector 확장 + vector_store 테이블 자동 생성
-        index-type: hnsw
-        distance-type: cosine-distance
-        dimensions: ${AI_EMBEDDING_DIMENSIONS:1536}   # 임베딩 모델 출력 차원과 반드시 같아야 함
+    model:
+      # Gemini 응답에 usage가 없어 Spring AI 임베딩 모델이 실패 → OpenAiCompatibleEmbeddingModel 사용 (app.ai.embedding)
+      embedding: none
+
+  # schema.sql(document_chunks)을 시작할 때마다 실행. Hibernate가 documents를 만든 뒤 실행되도록 jpa.defer-datasource-initialization
+  sql:
+    init:
+      mode: always
 
 app:
+  ai:
+    embedding:
+      model: ${AI_EMBEDDING_MODEL:gemini-embedding-001}
+      # 기본 3072차원을 768로 줄여 저장 공간을 1/4로. schema.sql의 vector(768), EmbeddingClient.DIMENSIONS와 같아야 한다
+      dimensions: 768
   cors:
     # 브라우저가 다른 주소(Vercel)의 프론트에서 이 API를 부르는 것을 허용할 주소들 (쉼표로 구분).
     # 로컬은 Vite 프록시로 같은 주소처럼 부르기 때문에 CORS가 필요 없지만, `vite preview` 등을 위해 기본값을 둔다.
@@ -64,6 +66,18 @@ app:
   summary:
     # 요약할 때 한 번에 AI에 보내는 최대 글자 수. 이보다 긴 문서는 이 크기로 나눠 부분 요약 → 합쳐서 최종 요약
     chunk-chars: ${SUMMARY_CHUNK_CHARS:15000}
+  rag:
+    # 청킹 크기를 정한 이유는 docs/rag.md
+    chunk-target-chars: 800
+    chunk-max-chars: 1000
+    chunk-overlap-chars: 150
+    top-k: ${RAG_TOP_K:5}
+    # 이보다 짧은 조각(슬라이드 제목 등)은 검색 결과에서 뒤로 보낸다
+    min-chunk-chars: ${RAG_MIN_CHUNK_CHARS:50}
+    embedding-batch-size: ${RAG_EMBEDDING_BATCH_SIZE:20}
+    # 429·5xx 재시도: 대기 시간은 2배씩, 최대 60초
+    embedding-max-retries: ${RAG_EMBEDDING_MAX_RETRIES:5}
+    embedding-retry-initial-wait: ${RAG_EMBEDDING_RETRY_INITIAL_WAIT:5s}
 
 server:
   port: ${PORT:8080}   # Render 같은 호스팅은 PORT 환경변수로 포트를 정해 준다

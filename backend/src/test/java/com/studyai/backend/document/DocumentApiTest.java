@@ -6,6 +6,10 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import com.studyai.backend.rag.FakeEmbeddings;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -44,6 +48,15 @@ class DocumentApiTest {
 
     @Autowired
     DocumentFileRepository fileRepository;
+
+    // 업로드가 임베딩까지 하므로 임베딩 모델은 가짜로 (실제 Gemini 호출 없음)
+    @MockitoBean
+    EmbeddingModel embeddingModel;
+
+    @BeforeEach
+    void stubEmbeddings() {
+        FakeEmbeddings.stub(embeddingModel);
+    }
 
     @Test
     void uploadExtractsTextPerPageKeepingPageNumbers() throws Exception {
