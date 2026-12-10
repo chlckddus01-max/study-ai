@@ -27,6 +27,14 @@ class DocumentChatServiceTest {
     }
 
     @Test
+    void listAndRangeCitationsAreExpanded() {
+        // "(5, 8쪽)" → 5, 8 / "(3~5쪽)" → 3, 4, 5 중 검색된 3, 5만
+        assertThat(selectSources("… (5, 8쪽) …", CHUNKS)).containsExactly(5, 8);
+        assertThat(selectSources("… (3~5쪽) …", CHUNKS)).containsExactly(3, 5);
+        assertThat(selectSources("… (8-3쪽) … (99999999999쪽)", CHUNKS)).containsExactly(5, 3, 8);
+    }
+
+    @Test
     void notFoundHasNoSources() {
         assertThat(selectSources(RagChatAi.NOT_FOUND, CHUNKS)).isEmpty();
     }

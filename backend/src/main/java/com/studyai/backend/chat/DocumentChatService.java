@@ -30,7 +30,10 @@ public class DocumentChatService {
 
     private static final int CANDIDATE_FACTOR = 3;
 
-    private static final Pattern PAGE_CITATION = Pattern.compile("(\\d+)\\s*쪽");
+    // "(3쪽)", "(3, 5쪽)", "(3~4쪽)"처럼 쪽 앞에 숫자가 쉼표·물결·하이픈으로 이어진 인용
+    private static final Pattern PAGE_CITATION = Pattern.compile("(\\d+(?:\\s*[,~\\-–]\\s*\\d+)*)\\s*쪽");
+    private static final Pattern PAGE_RANGE = Pattern.compile("(\\d+)\\s*[~\\-–]\\s*(\\d+)");
+    private static final int MAX_RANGE = 20;
 
     private final DocumentRepository documentRepository;
     private final DocumentChunkRepository chunkRepository;
@@ -150,10 +153,8 @@ public class DocumentChatService {
         Set<Integer> cited = new LinkedHashSet<>();
         Matcher m = PAGE_CITATION.matcher(answer);
         while (m.find()) {
-            try {
-                int page = Integer.parseInt(m.group(1));
+            for (int page : citedPages(m.group(1))) {
                 if (retrieved.contains(page)) cited.add(page);
-            } catch (NumberFormatException ignored) {
             }
         }
         if (!cited.isEmpty()) {
@@ -163,6 +164,28 @@ public class DocumentChatService {
             return List.of();
         }
         return new ArrayList<>(retrieved);
+    }
+
+    /** "3, 5" → [3, 5], "3~5" → [3, 4, 5]. 숫자가 너무 크거나 범위가 넓으면 그 부분은 버린다 */
+    private static List<Integer> citedPages(String text) {
+        List<Integer> pages = new ArrayList<>();
+        for (String part : text.split(",")) {
+            try {
+                Matcher range = PAGE_RANGE.matcher(part.strip());
+                if (range.matches()) {
+                    int from = Integer.parseInt(range.group(1));
+                    int to = Integer.parseInt(range.group(2));
+                    if (from <= to && to - from <= MAX_RANGE) {
+                        for (int p = from; p <= to; p++) pages.add(p);
+                    }
+                } else {
+                    pages.add(Integer.parseInt(part.strip()));
+                }
+            } catch (NumberFormatException ignored) {
+                // 아주 긴 숫자 등: 인용으로 보지 않는다
+            }
+        }
+        return pages;
     }
 
     /** 메시지를 그대로 사용자에게 보여 주는 예외 */

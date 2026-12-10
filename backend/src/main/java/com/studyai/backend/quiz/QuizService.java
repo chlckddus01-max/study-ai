@@ -152,17 +152,8 @@ public class QuizService {
             }
         }
 
-        List<QuestionResult> results = new ArrayList<>();
-        int score = 0;
-        for (QuizQuestion q : questions) {
-            Integer choice = selected.get(q.getId());
-            boolean correct = choice != null && choice == q.getAnswerIndex();
-            if (correct) score++;
-            results.add(new QuestionResult(q.getId(), q.getOrderNo(), q.getQuestion(), q.getOptions(), choice,
-                    q.getAnswerIndex(), correct, q.getExplanation(), q.getSourcePage()));
-        }
-
-        int finalScore = score;
+        List<QuestionResult> results = grade(questions, selected);
+        int finalScore = (int) results.stream().filter(QuestionResult::correct).count();
         QuizAttempt attempt = tx.execute(status -> {
             QuizAttempt saved = attemptRepository.save(new QuizAttempt(quiz, userId, finalScore, questions.size()));
             answerRepository.saveAll(results.stream()
@@ -170,7 +161,19 @@ public class QuizService {
                     .toList());
             return saved;
         });
-        return new AttemptResult(attempt.getId(), quizId, quiz.getDocumentId(), score, questions.size(), results);
+        return new AttemptResult(attempt.getId(), quizId, quiz.getDocumentId(), finalScore, questions.size(), results);
+    }
+
+    /** 채점: 문제 순서대로 결과. 고르지 않았거나(요청에 없거나 null) 정답과 다르면 오답 */
+    static List<QuestionResult> grade(List<QuizQuestion> questions, Map<Long, Integer> selected) {
+        List<QuestionResult> results = new ArrayList<>();
+        for (QuizQuestion q : questions) {
+            Integer choice = selected.get(q.getId());
+            boolean correct = choice != null && choice == q.getAnswerIndex();
+            results.add(new QuestionResult(q.getId(), q.getOrderNo(), q.getQuestion(), q.getOptions(), choice,
+                    q.getAnswerIndex(), correct, q.getExplanation(), q.getSourcePage()));
+        }
+        return results;
     }
 
     private Quiz requireQuiz(Long quizId) {
