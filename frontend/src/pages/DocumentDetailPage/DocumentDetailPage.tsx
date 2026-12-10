@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { ApiError } from '../../api/client'
 import { createSummary, fetchDocument } from '../../api/documentApi'
 import type { DocumentDetail, DocumentSummary } from '../../types/api'
 import ChatPanel from './ChatPanel'
@@ -15,7 +16,8 @@ function DocumentDetailPage() {
   const id = Number(documentId)
 
   const [doc, setDoc] = useState<DocumentDetail | null>(null)
-  const [notFound, setNotFound] = useState(false)
+  // 문서를 못 불러왔을 때 보여 줄 문구 (null이면 문제없음)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
   // ── 끌어올린 state ──
   // PDF가 지금 보여 주는 페이지. PdfViewer(보여 주기)와 ChatPanel(출처 클릭으로 바꾸기)이 함께 쓴다.
@@ -65,20 +67,26 @@ function DocumentDetailPage() {
 
   useEffect(() => {
     let ignore = false
-    fetchDocument(id).then((d) => {
-      if (ignore) return
-      if (d) setDoc(d)
-      else setNotFound(true)
-    })
+    fetchDocument(id)
+      .then((d) => {
+        if (!ignore) setDoc(d)
+      })
+      .catch((e) => {
+        if (ignore) return
+        // 403: 이 문서가 속한 그룹의 멤버가 아님 / 그 밖(404 등): 없는 문서
+        const forbidden = e instanceof ApiError && e.status === 403
+        const offline = e instanceof ApiError && e.status === 0
+        setLoadError(forbidden ? '접근 권한이 없어요.' : offline ? e.message : '문서를 찾을 수 없어요.')
+      })
     return () => {
       ignore = true
     }
   }, [id])
 
-  if (notFound) {
+  if (loadError) {
     return (
       <div className={styles.notFound}>
-        <p>문서를 찾을 수 없어요.</p>
+        <p>{loadError}</p>
         <Link to="/" className={styles.homeLink}>
           ← 메인으로
         </Link>

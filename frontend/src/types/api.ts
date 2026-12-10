@@ -1,5 +1,12 @@
 // 백엔드 API 응답 모양 (DESIGN.md 5절). 백엔드 DTO가 생기면 그것과 맞춘다.
 
+// 로그인한 사용자 (backend의 UserResponse.java)
+export type User = {
+  id: number
+  email: string
+  nickname: string
+}
+
 // 문서 처리 상태: 이 세 문자열 중 하나만 허용하는 "유니온 타입"
 export type DocumentStatus = 'DONE' | 'PROCESSING' | 'FAILED'
 

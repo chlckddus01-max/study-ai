@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { Document, Page, pdfjs } from 'react-pdf'
 // PDF 위에 글자 선택 레이어, 링크 레이어를 올리기 위한 react-pdf 기본 CSS
 import 'react-pdf/dist/Page/TextLayer.css'
 import 'react-pdf/dist/Page/AnnotationLayer.css'
+import { useAuthStore } from '../../stores/authStore'
 import styles from './PdfViewer.module.css'
 
 // PDF 해석은 무거워서 화면이 멈추지 않도록 별도 스레드(Web Worker)에서 한다. 그 파일 위치를 알려 준다.
@@ -41,6 +42,15 @@ function PdfViewer({ fileUrl, page, onPageChange, highlightKey }: PdfViewerProps
   const [numPages, setNumPages] = useState(0)
   // 확대 배율: 이 컴포넌트 안에서만 쓰므로 부모로 올리지 않고 여기 둔다
   const [scale, setScale] = useState(1)
+
+  // PDF 원본도 로그인한 그룹 멤버만 받을 수 있어서, react-pdf가 파일을 받을 때 토큰 헤더를 붙여야 한다.
+  // useMemo: 주소나 토큰이 바뀔 때만 새 객체를 만든다.
+  // 렌더링마다 새 객체를 넘기면 react-pdf가 "파일이 바뀌었다"며 PDF를 처음부터 다시 받는다.
+  const token = useAuthStore((s) => s.token)
+  const file = useMemo(
+    () => ({ url: fileUrl, httpHeaders: token ? { Authorization: `Bearer ${token}` } : {} }),
+    [fileUrl, token],
+  )
 
   // 출처가 실제 쪽수보다 큰 번호를 가리켜도 마지막 쪽까지만 보여 준다
   const currentPage = numPages > 0 ? Math.min(Math.max(page, 1), numPages) : page
@@ -132,7 +142,7 @@ function PdfViewer({ fileUrl, page, onPageChange, highlightKey }: PdfViewerProps
       {/* PDF 본문 (넘치면 이 영역만 스크롤) */}
       <div className={styles.canvasArea}>
         <Document
-          file={fileUrl}
+          file={file}
           options={PDF_OPTIONS}
           // PDF를 다 읽으면 호출된다. 여기서 전체 쪽수를 알게 된다.
           onLoadSuccess={(pdf) => setNumPages(pdf.numPages)}

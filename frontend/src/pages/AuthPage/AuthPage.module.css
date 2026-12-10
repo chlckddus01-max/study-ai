@@ -1,0 +1,133 @@
+/* 로그인·가입 화면 공통. 카드 없이 가운데 정렬된 단순한 폼 (DESIGN.md 톤) */
+.page {
+  min-height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+  background: var(--bg);
+}
+
+.box {
+  width: 100%;
+  max-width: 360px;
+}
+
+.logo {
+  display: inline-block;
+  margin-bottom: 28px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.logoDot {
+  color: var(--accent);
+}
+
+.title {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+
+.subtitle {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--ink); /* 목록처럼 위쪽 먹색 선 하나로 구분 */
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.input {
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-subtle);
+  font: inherit;
+  color: var(--ink);
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+/* 이 입력칸에 문제가 있을 때 */
+.inputError {
+  border-color: var(--failed-fg);
+}
+
+.fieldError {
+  font-size: 12px;
+  color: var(--failed-fg);
+}
+
+.hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.submit {
+  margin-top: 8px;
+  padding: 11px 16px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--accent);
+  font-weight: 600;
+  color: var(--surface);
+}
+
+.submit:hover {
+  background: var(--accent-hover);
+}
+
+.submit:disabled {
+  background: var(--disabled);
+  cursor: default;
+}
+
+/* 특정 입력칸이 아닌 오류 (서버 연결 실패 등) */
+.formError {
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--failed-bg);
+  font-size: 13px;
+  color: var(--failed-fg);
+}
+
+.switch {
+  margin-top: 24px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.switchLink {
+  margin-left: 6px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.switchLink:hover {
+  color: var(--accent-hover);
+}

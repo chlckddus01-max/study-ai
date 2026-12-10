@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router'
+import { useAuthStore } from '../../stores/authStore'
 import type { Group } from '../../types/api'
 import styles from './Sidebar.module.css'
 
@@ -16,6 +17,10 @@ function menuClass({ isActive }: { isActive: boolean }) {
 // 왼쪽 메뉴 (DESIGN.md 4절). 데이터를 직접 가져오지 않고, 받은 groups를 그리기만 한다.
 // { groups }: props 객체에서 groups만 꺼내 쓰는 "구조 분해" 문법 (props.groups와 같음)
 function Sidebar({ groups }: SidebarProps) {
+  // 로그인 정보는 props가 아니라 저장소(Zustand)에서 바로 꺼낸다
+  const user = useAuthStore((s) => s.user)
+  const logout = useAuthStore((s) => s.logout)
+
   return (
     <aside className={styles.sidebar}>
       <NavLink to="/" className={styles.logo}>
@@ -43,8 +48,13 @@ function Sidebar({ groups }: SidebarProps) {
       </nav>
 
       <div className={styles.profile}>
-        <span className={styles.avatar}>나</span>
-        <span>스터디원</span>
+        {/* 닉네임 첫 글자를 아바타로 (?. : user가 null이면 에러 대신 undefined) */}
+        <span className={styles.avatar}>{user?.nickname.charAt(0)}</span>
+        <span className={styles.nickname}>{user?.nickname}</span>
+        {/* 로그아웃: 저장소의 토큰을 지우면 ProtectedRoute가 로그인 화면으로 보낸다 */}
+        <button type="button" className={styles.logout} onClick={logout}>
+          로그아웃
+        </button>
       </div>
     </aside>
   )

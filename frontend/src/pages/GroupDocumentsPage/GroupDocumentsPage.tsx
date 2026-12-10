@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import { Link, useParams } from 'react-router'
+import { ApiError } from '../../api/client'
 import { fetchGroup, fetchGroupDocuments, retryDocument, uploadDocument } from '../../api/groupApi'
 import StatusBadge from '../../components/StatusBadge/StatusBadge'
 import type { Group, GroupDocument } from '../../types/api'
@@ -27,6 +28,8 @@ function GroupDocumentsPage() {
 
   const [group, setGroup] = useState<Group | null>(null)
   const [documents, setDocuments] = useState<GroupDocument[]>([])
+  // 그룹 화면을 열 수 없을 때의 문구 (멤버가 아님 403, 없는 그룹 404 등). null이면 문제없음
+  const [loadError, setLoadError] = useState<string | null>(null)
   // 지금 선택된 탭. 데이터가 아니라 "화면 상태"도 useState로 기억한다.
   const [activeTab, setActiveTab] = useState<Tab>('documents')
 
@@ -46,9 +49,18 @@ function GroupDocumentsPage() {
     fetchGroup(id).then((g) => {
       if (!ignore) setGroup(g)
     })
-    fetchGroupDocuments(id).then((docs) => {
-      if (!ignore) setDocuments(docs)
-    })
+    fetchGroupDocuments(id)
+      .then((docs) => {
+        if (ignore) return
+        setDocuments(docs)
+        setLoadError(null) // 다른 그룹에서 보던 오류 문구가 남아 있으면 지운다
+      })
+      // 실패 이유를 화면에 보여 준다. catch가 없으면 "처리되지 않은 Promise 오류"가 콘솔에 남는다
+      .catch((e) => {
+        if (ignore) return
+        setDocuments([])
+        setLoadError(groupLoadErrorMessage(e))
+      })
     // return 함수(정리 함수): 다음 실행 직전이나 화면에서 사라질 때 React가 호출한다.
     return () => {
       ignore = true
@@ -103,7 +115,7 @@ function GroupDocumentsPage() {
     setUploadError(null)
     setIsUploading(true)
     try {
-      const doc = await uploadDocument(file)
+      const doc = await uploadDocument(id, file)
       // 새 문서를 목록 맨 앞에 추가 → 화면에 바로 나타난다 (목록을 다시 불러오지 않아도 됨)
       setDocuments((prev) => [doc, ...prev])
     } catch (e) {
@@ -127,6 +139,14 @@ function GroupDocumentsPage() {
     e.preventDefault()
     setIsDragging(false)
     handleFiles(e.dataTransfer.files)
+  }
+
+  if (loadError) {
+    return (
+      <div className={styles.page}>
+        <p className={styles.loadError}>{loadError}</p>
+      </div>
+    )
   }
 
   return (
@@ -155,7 +175,7 @@ function GroupDocumentsPage() {
 
       {activeTab === 'documents' ? (
         <>
-          {/* 업로드 영역: 파일 선택 버튼 또는 끌어다 놓기 → POST /api/documents */}
+          {/* 업로드 영역: 파일 선택 버튼 또는 끌어다 놓기 → POST /api/groups/:groupId/documents */}
           <section
             className={isDragging ? `${styles.upload} ${styles.uploadDragging}` : styles.upload}
             onDragOver={handleDragOver}
@@ -212,6 +232,13 @@ function GroupDocumentsPage() {
       )}
     </div>
   )
+}
+
+// 그룹을 못 불러온 이유 → 화면 문구
+function groupLoadErrorMessage(e: unknown): string {
+  if (e instanceof ApiError && e.status === 403) return '접근 권한이 없어요. 초대 코드로 그룹에 참여해 주세요.'
+  if (e instanceof ApiError && e.status === 404) return '그룹을 찾을 수 없어요.'
+  return e instanceof Error ? e.message : '그룹을 불러오지 못했어요.'
 }
 
 // 문서 목록의 한 줄: 파일명 / 올린 사람 / 날짜 / 상태 네 칸. 이 화면에서만 쓰므로 같은 파일 안에 둔다.
