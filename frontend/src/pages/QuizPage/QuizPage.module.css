@@ -1,0 +1,392 @@
+.page {
+  min-height: 100vh;
+}
+
+/* 상단 바: 문서 상세 화면과 같은 모양 */
+.topBar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 56px;
+  padding: 0 24px;
+  background: var(--bg-sidebar);
+  border-bottom: 1px solid var(--border);
+}
+
+.back {
+  flex-shrink: 0;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.back:hover {
+  color: var(--accent);
+}
+
+.title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.main {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 40px 24px 80px;
+}
+
+/* 진행 표시 */
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 32px;
+}
+
+.progressText {
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.progressBar {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+
+.questionNo {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.question {
+  margin-top: 6px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+/* 보기 */
+.options {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-align: left;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.option:hover {
+  border-color: var(--ink-2);
+}
+
+.optionSelected,
+.optionSelected:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.optionMark {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.optionSelected .optionMark {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.confirm {
+  margin-top: 18px;
+  font-size: 13px;
+  color: var(--pending-fg);
+}
+
+.error {
+  margin-top: 18px;
+  font-size: 13px;
+  color: var(--failed-fg);
+}
+
+/* 이전 / 다음 / 제출 */
+.nav {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 28px;
+}
+
+.navButton {
+  padding: 9px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.navButton:hover:not(:disabled) {
+  border-color: var(--ink-2);
+  color: var(--ink);
+}
+
+.navButton:disabled {
+  color: var(--disabled);
+  cursor: default;
+}
+
+.submitButton {
+  padding: 9px 18px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--surface);
+}
+
+.submitButton:hover {
+  background: var(--accent-hover);
+}
+
+.submitButton:disabled {
+  background: var(--disabled);
+  cursor: default;
+}
+
+/* 문제 번호 점 */
+.dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 36px;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.dotAnswered {
+  border-color: var(--accent-border);
+  background: var(--accent-border);
+}
+
+.dotCurrent {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+/* ── 결과 ── */
+.scoreBlock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 22px 24px;
+  border-radius: var(--radius-lg);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.scoreLabel {
+  font-size: 12px;
+  color: var(--disabled);
+}
+
+.score {
+  margin-top: 2px;
+  font-size: 32px;
+  font-weight: 700;
+}
+
+.scoreTotal {
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--disabled);
+}
+
+.scoreMessage {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--border-strong);
+}
+
+.scoreActions {
+  flex-shrink: 0;
+  display: flex;
+  gap: 8px;
+}
+
+.results {
+  list-style: none;
+  padding: 0; /* ol 기본 왼쪽 들여쓰기 없애기 */
+  margin-top: 28px;
+  border-top: 1px solid var(--ink);
+}
+
+.resultItem {
+  padding: 22px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.resultHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.badgeCorrect,
+.badgeWrong {
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.badgeCorrect {
+  background: var(--done-bg);
+  color: var(--done-fg);
+}
+
+.badgeWrong {
+  background: var(--failed-bg);
+  color: var(--failed-fg);
+}
+
+.resultQuestion {
+  margin-top: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.resultOptions {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.resultOption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.resultOptionText {
+  flex: 1;
+}
+
+.resultOptionAnswer {
+  background: var(--done-bg);
+  color: var(--done-fg);
+}
+
+.resultOptionAnswer .optionMark {
+  border-color: var(--done-fg);
+  color: var(--done-fg);
+}
+
+.resultOptionWrong {
+  background: var(--failed-bg);
+  color: var(--failed-fg);
+}
+
+.resultOptionWrong .optionMark {
+  border-color: var(--failed-fg);
+  color: var(--failed-fg);
+}
+
+.optionTag {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.noAnswer {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--failed-fg);
+}
+
+.explanation {
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--ink-2);
+}
+
+.sourceLink {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 10px;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.sourceLink:hover {
+  background: var(--accent-soft);
+}
+
+/* 퀴즈를 못 불러왔을 때 */
+.center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-top: 120px;
+  color: var(--ink-2);
+}
+
+.link {
+  color: var(--accent);
+}

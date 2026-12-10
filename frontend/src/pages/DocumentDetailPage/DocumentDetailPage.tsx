@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import { createSummary, fetchDocument } from '../../api/documentApi'
 import type { DocumentDetail, DocumentSummary } from '../../types/api'
 import ChatPanel from './ChatPanel'
+import CreateQuizDialog from './CreateQuizDialog'
 import PdfViewer from './PdfViewer'
 import SummaryPanel from './SummaryPanel'
 import styles from './DocumentDetailPage.module.css'
@@ -14,6 +15,9 @@ import styles from './DocumentDetailPage.module.css'
 function DocumentDetailPage() {
   const { documentId } = useParams()
   const id = Number(documentId)
+  // 주소 뒤 ?page=12 (퀴즈 결과의 "12쪽 보기"로 들어올 때). useSearchParams: 주소의 ? 뒷부분을 읽는다
+  const [searchParams] = useSearchParams()
+  const startPage = Number(searchParams.get('page')) || 1 // 없거나 숫자가 아니면 1쪽
 
   const [doc, setDoc] = useState<DocumentDetail | null>(null)
   // 문서를 못 불러왔을 때 보여 줄 문구 (null이면 문제없음)
@@ -21,10 +25,13 @@ function DocumentDetailPage() {
 
   // ── 끌어올린 state ──
   // PDF가 지금 보여 주는 페이지. PdfViewer(보여 주기)와 ChatPanel(출처 클릭으로 바꾸기)이 함께 쓴다.
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useState(startPage)
   // 출처를 누른 횟수. 바뀔 때마다 PdfViewer가 형광펜 표시를 한 번 깜박인다.
   // (같은 12쪽 칩을 두 번 눌러도 page는 그대로 12라서, 다시 깜박이게 하려면 별도 숫자가 필요하다)
-  const [highlightKey, setHighlightKey] = useState(0)
+  // ?page=로 들어왔으면 처음부터 1 → 그 페이지를 한 번 깜박여 "여기가 근거"라고 알려 준다
+  const [highlightKey, setHighlightKey] = useState(startPage > 1 ? 1 : 0)
+  // "퀴즈 만들기" 창이 열려 있는지
+  const [isQuizDialogOpen, setIsQuizDialogOpen] = useState(false)
 
   // ── 오른쪽 영역: 채팅 / 요약 중 무엇을 보여 줄지 ──
   const [sidePanel, setSidePanel] = useState<'chat' | 'summary'>('chat')
@@ -115,8 +122,12 @@ function DocumentDetailPage() {
           >
             {sidePanel === 'summary' ? '채팅 보기' : '요약 보기'}
           </button>
-          {/* disabled: 눌리지 않는 버튼. 퀴즈 기능이 생기면 풀어 준다 */}
-          <button type="button" className={styles.actionButton} disabled title="준비 중">
+          <button
+            type="button"
+            className={styles.actionButton}
+            onClick={() => setIsQuizDialogOpen(true)}
+            disabled={!doc}
+          >
             퀴즈 만들기
           </button>
         </div>
@@ -154,6 +165,8 @@ function DocumentDetailPage() {
           )}
         </div>
       </div>
+
+      {isQuizDialogOpen && <CreateQuizDialog documentId={id} onClose={() => setIsQuizDialogOpen(false)} />}
     </div>
   )
 }

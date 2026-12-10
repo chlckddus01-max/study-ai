@@ -103,3 +103,53 @@ export type DocumentSummary = {
   createdAt: string
   cached: boolean // true면 저장돼 있던 요약 (이번에 AI를 부르지 않음)
 }
+
+// ── 퀴즈 (backend의 quiz/QuizResponses.java) ──
+
+// 퀴즈 목록 한 줄. myBestScore: 내 최고 점수 (아직 안 풀었으면 null)
+export type QuizSummary = {
+  id: number
+  documentId: number
+  documentName: string
+  questionCount: number
+  createdAt: string
+  createdByNickname: string | null
+  myBestScore: number | null
+  myAttemptCount: number
+}
+
+// GET /api/quizzes/:quizId — 푸는 화면용. 정답·해설은 서버가 아예 보내지 않는다
+export type QuizView = {
+  id: number
+  documentId: number
+  documentName: string
+  questionCount: number
+  questions: QuizQuestion[]
+}
+
+export type QuizQuestion = {
+  id: number
+  orderNo: number // 1부터
+  question: string
+  options: string[] // 보기 4개
+}
+
+// POST /api/quizzes/:quizId/attempts — 제출하면 오는 채점 결과
+export type QuizResult = {
+  attemptId: number
+  quizId: number
+  documentId: number
+  score: number // 맞힌 개수
+  total: number
+  results: QuestionResult[]
+}
+
+// "QuizQuestion & { ... }": 문제 정보에 채점 정보를 더한 타입. id 대신 questionId라서 Omit으로 id를 뺐다
+export type QuestionResult = Omit<QuizQuestion, 'id'> & {
+  questionId: number
+  selectedIndex: number | null // 내가 고른 보기 (안 골랐으면 null)
+  answerIndex: number // 정답 보기
+  correct: boolean
+  explanation: string
+  sourcePage: number // 근거 페이지
+}

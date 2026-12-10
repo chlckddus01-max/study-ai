@@ -6,6 +6,7 @@ import SignupPage from './pages/AuthPage/SignupPage'
 import MainPage from './pages/MainPage/MainPage'
 import GroupDocumentsPage from './pages/GroupDocumentsPage/GroupDocumentsPage'
 import DocumentDetailPage from './pages/DocumentDetailPage/DocumentDetailPage'
+import QuizPage from './pages/QuizPage/QuizPage'
 
 // 라우트 표: "이 URL이면 이 컴포넌트를 보여줘"를 한곳에 모아 둔다.
 function App() {
@@ -26,6 +27,8 @@ function App() {
 
         {/* 문서 상세 + 채팅은 왼쪽 메뉴 없이 상단 바만 쓰므로 AppShell 밖에 둔다 (DESIGN.md 1절) */}
         <Route path="/documents/:documentId" element={<DocumentDetailPage />} />
+        {/* 퀴즈 풀기·결과도 문서 상세처럼 상단 바만 쓴다 */}
+        <Route path="/quizzes/:quizId" element={<QuizPage />} />
       </Route>
     </Routes>
   )
