@@ -19,6 +19,7 @@ AI 기반 스터디/학습 관리 플랫폼입니다.
 - [x] 임베딩 백그라운드 처리, 진행률 표시, 실패 시 다시 시도
 - [x] 회원/그룹: 가입·로그인(JWT), 스터디 그룹 만들기, 초대 코드로 참여, 그룹 멤버만 문서 보기·질문 (아래 "인증과 그룹")
 - [x] 채팅 기록 저장(사용자별, 새로고침해도 유지), 메인 화면 실제 데이터(이어서 공부하기, 최근 문서, 최근 질문)
+- [x] 객관식 퀴즈: AI 생성(응답 검사·1회 재시도), 한 문제씩 풀기, 채점·해설·근거 페이지, 다시 풀기와 최고 점수 (아래 "퀴즈")
 
 ## 기술 스택
 
@@ -144,6 +145,11 @@ BACKEND_URL=http://localhost:8081 npx vite --port 5180 --strictPort
 | GET | `/api/me/recent-documents` | `[{id, fileName, groupId, groupName, uploadedAt, status}]` | 내가 속한 모든 그룹의 최근 문서 5개 |
 | GET | `/api/me/recent-questions` | `[{documentId, documentName, groupName, question, askedAt}]` | 내가 최근에 한 질문 5개 |
 | GET | `/api/me/continue` | 위와 같은 모양 하나, 없으면 `204` | 이어서 공부하기: 마지막으로 질문한 문서와 질문 |
+| POST | `/api/documents/{id}/quizzes` | `201 {id, documentId, documentName, questionCount, createdAt, createdByNickname, myBestScore, myAttemptCount}` | 퀴즈 만들기 `{count}` (기본 5, 1~10). AI 응답이 두 번 다 형식에 안 맞으면 503 |
+| GET | `/api/documents/{id}/quizzes` | 위 모양의 목록 (최신순) | 이 문서의 퀴즈, 내 최고 점수(안 풀었으면 null)·푼 횟수 |
+| GET | `/api/groups/{groupId}/quizzes` | 위 모양의 목록 | 그룹의 모든 문서 퀴즈 (그룹 화면 "퀴즈" 탭) |
+| GET | `/api/quizzes/{quizId}` | `{id, documentId, documentName, questionCount, questions: [{id, orderNo, question, options}]}` | 문제와 보기. **정답·해설·근거 페이지는 없다** |
+| POST | `/api/quizzes/{quizId}/attempts` | `201 {attemptId, score, total, results: [{questionId, selectedIndex, answerIndex, correct, explanation, sourcePage, ...}]}` | 제출 `{answers: [{questionId, selectedIndex}]}` (안 고른 문제는 null → 오답). 여러 번 제출 가능 |
 | POST | `/api/documents/{id}/embeddings` | 문서 (PROCESSING) | 임베딩 다시 하기 ("다시 시도" 버튼). 처리 중이거나 글자 없는 문서는 400 |
 | POST | `/api/admin/embeddings/backfill` | `{"queued":[16,54]}` | RAG 이전에 올린 문서(조각 없음)를 한꺼번에 임베딩. **관리자만**(데모 계정, `ADMIN_EMAILS`) |
 | GET | `/api/documents/{id}` | 문서 정보(`groupName` 포함) + `pages: [{pageNumber, text}]` | 상세 + 페이지별 추출 텍스트 |
@@ -286,6 +292,24 @@ docker compose down      # 종료 (-v: 데이터 볼륨까지 삭제)
 ### 추후 개선
 - **Refresh Token**: 지금은 Access Token(24시간)만 있어 만료되면 다시 로그인해야 한다. 짧은 Access Token + Refresh Token(재발급, 탈취 시 폐기)으로 바꿀 자리
 - 그룹 나가기·멤버 내보내기, 초대 코드 다시 만들기, 비밀번호 변경
+
+## 퀴즈
+
+### 생성 흐름
+1. 문서 조각(`document_chunks`) 중 50자 이상인 것의 **번호만** 먼저 읽고, 문서 전체에 고르게 퍼지도록 골라(문제 수 × 2 + 2개, 최대 22개 ≈ 17,600자) 그 조각만 원문을 읽는다 → 512MB 서버에서 큰 문서의 조각 전부를 메모리에 올리지 않는다
+2. 조각을 `[N쪽]` 머리말과 함께 AI에게 보내고, 문제·보기 4개·정답 번호·해설·근거 페이지를 **JSON**으로 받는다 (Spring AI `entity()`)
+3. **AI 응답을 그대로 믿지 않는다** (`QuizDraftValidator`): 문제 수, 보기가 정확히 4개이고 서로 다른지, 정답 번호 0~3, 해설 있음, 근거 페이지가 1~문서 쪽수 안인지
+4. 틀리면 "무엇이 틀렸는지"를 문장으로 붙여 **한 번만** 다시 요청한다. 그래도 틀리면 503 (AI 호출은 퀴즈 하나당 최대 2번 → 무료 사용량 보호)
+5. AI 호출(수 초~수십 초)은 트랜잭션 밖에서 하고, 퀴즈와 문제 저장만 한 트랜잭션으로 묶는다 (DB 연결을 오래 잡지 않게)
+
+### 정답을 제출 전에 내려주지 않는 이유
+- 처음엔 문제와 정답을 한 번에 받아 브라우저에서 채점하면 요청이 하나 줄어 간단해 보인다. 하지만 그러면 정답이 응답 JSON에 들어 있어서 **개발자 도구(Network 탭)만 열어도 정답이 보인다.** 화면에서 숨겨도 소용없다
+- 그래서 `GET /api/quizzes/{id}`는 문제와 보기만 보내고(`QuizView`에 정답 필드 자체가 없음), 채점은 서버가 `POST .../attempts`에서 한다. 정답·해설·근거 페이지는 제출한 뒤에만 받는다
+- 테스트(`QuizPlayApiTest.viewHasNoAnswersBeforeSubmitting`)로 응답에 `answerIndex`·`explanation`·`sourcePage`가 없음을 확인한다
+- 점수도 서버가 계산해서 저장하므로, 요청을 조작해 점수를 바꿀 수 없다
+
+### 기록
+- `quiz_attempts`(제출 1번 = 1줄, 점수) + `quiz_answers`(문제별 내 답, 맞았는지) → 다시 풀 수 있고, 목록의 "내 최고 점수"는 `GROUP BY`로 한 번에 구한다. 오답(`correct = false`)은 Phase 4 오답 노트에서 쓴다
 
 ## AI 공급자: 개발은 Gemini(OpenAI 호환), 이후 OpenAI 전환 예정
 

@@ -47,7 +47,9 @@ study-ai/
 - 배포 (2026-12-10): Phase 1 반영. Vercel은 Root Directory를 `frontend`로 지정해야 git push 자동 배포가 된다 (이전 7일간 git 배포 실패 원인)
 - 완료 (2026-12-10, ROADMAP Phase 2): `chat_messages` 채팅 기록(사용자별, done까지 온 답변만 저장) + `GET /api/documents/{id}/chat/history`, 메인 화면 `/api/me/recent-documents`·`recent-questions`·`continue`(없으면 204). 프론트 목업(`mocks/`)은 모두 삭제
 - 배포 (2026-12-10): Phase 2 반영, 운영 DB에 `chat_messages` 생성
-- 다음: ROADMAP Phase 3 퀴즈
+- 완료 (2026-12-10, ROADMAP Phase 3): 퀴즈. `quizzes`·`quiz_questions`(보기 jsonb)·`quiz_attempts`·`quiz_answers`. 생성은 조각을 고르게 골라 AI JSON 요청 → `QuizDraftValidator` 검사 → 틀리면 이유를 붙여 1번 재시도 → 그래도 틀리면 503. `GET /api/quizzes/{id}`에는 정답이 없고 채점은 서버(`POST .../attempts`). 프론트 `/quizzes/:quizId`(풀기·결과), 문서 상세 `?page=N`, 그룹 "퀴즈" 탭. 설명은 README "퀴즈"
+- 테스트는 컨텍스트마다 DB 연결 풀이 생기므로 테스트 설정에서 풀 크기를 3으로 제한했다 (Postgres "too many clients" 방지)
+- 다음: Phase 3 배포 → Phase 4 학습 현황 + 오답 노트
 - git 저장소 초기화 완료 (main 브랜치, 2026-12-03 첫 커밋)
 
 ## 로컬 환경 주의사항
