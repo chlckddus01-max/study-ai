@@ -18,6 +18,7 @@ AI 기반 스터디/학습 관리 플랫폼입니다.
 - [x] RAG: 청킹 → 임베딩 → pgvector 저장 → 같은 문서 안에서 검색 → 출처 페이지와 함께 답변
 - [x] 임베딩 백그라운드 처리, 진행률 표시, 실패 시 다시 시도
 - [x] 회원/그룹: 가입·로그인(JWT), 스터디 그룹 만들기, 초대 코드로 참여, 그룹 멤버만 문서 보기·질문 (아래 "인증과 그룹")
+- [x] 채팅 기록 저장(사용자별, 새로고침해도 유지), 메인 화면 실제 데이터(이어서 공부하기, 최근 문서, 최근 질문)
 
 ## 기술 스택
 
@@ -139,6 +140,10 @@ BACKEND_URL=http://localhost:8081 npx vite --port 5180 --strictPort
 | POST | `/api/groups/{groupId}/documents` | `201 {id, fileName, status, pageCount, uploadedAt, userId, groupId, errorMessage, progress, uploaderNickname}` | 그룹에 PDF 업로드 (multipart `file`, PDF만, 10MB 이하 → 400/413). 멤버만. 텍스트 추출까지 하고 바로 응답(PROCESSING, progress 10). 임베딩은 백그라운드 → 끝나면 DONE |
 | GET | `/api/ai/test?q=질문` | `{"question":"...","answer":"..."}` | LLM 연결 확인용 |
 | POST | `/api/documents/{id}/chat` | SSE (`token` 여러 번 → `done {"sources":[3,5]}`, 실패 시 `error {"message"}`) | 문서 채팅 (RAG). 질문 최대 2000자. 근거가 없으면 "문서에서 찾지 못했어요" + `sources: []`. 권한은 스트림 시작 전에 검사(멤버가 아니면 일반 403 JSON) |
+| GET | `/api/documents/{id}/chat/history` | `[{id, role: USER\|ASSISTANT, content, sources, createdAt}]` | 이 문서에서 **내** 대화 (오래된 순, 최근 50개). 같은 그룹의 다른 멤버 대화는 보이지 않는다 |
+| GET | `/api/me/recent-documents` | `[{id, fileName, groupId, groupName, uploadedAt, status}]` | 내가 속한 모든 그룹의 최근 문서 5개 |
+| GET | `/api/me/recent-questions` | `[{documentId, documentName, groupName, question, askedAt}]` | 내가 최근에 한 질문 5개 |
+| GET | `/api/me/continue` | 위와 같은 모양 하나, 없으면 `204` | 이어서 공부하기: 마지막으로 질문한 문서와 질문 |
 | POST | `/api/documents/{id}/embeddings` | 문서 (PROCESSING) | 임베딩 다시 하기 ("다시 시도" 버튼). 처리 중이거나 글자 없는 문서는 400 |
 | POST | `/api/admin/embeddings/backfill` | `{"queued":[16,54]}` | RAG 이전에 올린 문서(조각 없음)를 한꺼번에 임베딩. **관리자만**(데모 계정, `ADMIN_EMAILS`) |
 | GET | `/api/documents/{id}` | 문서 정보(`groupName` 포함) + `pages: [{pageNumber, text}]` | 상세 + 페이지별 추출 텍스트 |
@@ -272,6 +277,11 @@ docker compose down      # 종료 (-v: 데이터 볼륨까지 삭제)
 2. **존재하지 않는 그룹을 가리키는 문서**를 데모 그룹으로 옮긴다 (값만 바꾸고 지우지 않음)
 
 "id가 1인 문서"가 아니라 "그룹이 없는 문서"를 찾기 때문에 여러 번 실행해도 안전하고, 나중에 생긴 진짜 그룹 1번과 섞이지 않는다.
+
+### 채팅 기록
+- `chat_messages`(document_id, user_id, role, content, sources jsonb). 질문은 받자마자 저장하고, 답변은 SSE가 `done`까지 와서 출처가 정해졌을 때 저장한다. 중간에 실패(`error`)하면 답변은 저장하지 않는다
+- 답변 저장은 DB를 기다리는 작업이라 스트림 스레드를 막지 않게 `Schedulers.boundedElastic()`에서 하고, 저장이 끝난 뒤 `done`을 보낸다
+- 메인 화면 쿼리는 엔티티 대신 `SELECT new ...`로 화면에 필요한 값만 받는다. "내가 멤버인 그룹" 서브쿼리로 다른 그룹 문서를 거른다
 
 ### 추후 개선
 - **Refresh Token**: 지금은 Access Token(24시간)만 있어 만료되면 다시 로그인해야 한다. 짧은 Access Token + Refresh Token(재발급, 탈취 시 폐기)으로 바꿀 자리

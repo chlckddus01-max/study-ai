@@ -44,7 +44,9 @@ study-ai/
 - 배포 완료 (2026-12-03): 프론트 https://study-ai-tawny-gamma.vercel.app (Vercel 팀 petitel), 백엔드 https://study-ai-backend-nul0.onrender.com (Render Oregon, Blueprint `render.yaml`), DB Neon `study-ai-us` (aws-us-west-2). Gemini가 싱가포르 서버 요청을 거부해 미국 지역 사용
 - 완료 (2026-12-09): RAG. 청킹(페이지 안 800/최대 1000자, 150자 겹침) → 임베딩(20개씩 묶음, 429면 재시도) → `document_chunks`(schema.sql, JdbcTemplate) → 같은 문서 안에서 상위 5개 검색(벡터 인덱스 없음) → 근거로만 답변(temperature 0.2), `sources`는 답변 속 "(N쪽)" 인용. 임베딩 전 `PageTextCleaner`(슬라이드 머리말 제거, "데 이 터"→"데이터"), 검색 후 50자 미만 조각은 뒤로(`preferSubstantialChunks`). 임베딩은 백그라운드(`EmbeddingJobQueue`, 스레드 1개) + `documents.progress`, 화면은 처리 중이면 2초 폴링. 기존 문서는 `POST /api/admin/embeddings/backfill`. 설명은 docs/rag.md
 - 완료 (2026-12-10, ROADMAP Phase 1): 회원/그룹. `users`·`study_groups`·`group_members` 테이블, 가입·로그인(BCrypt, JWT), `JwtAuthenticationFilter`(401/403 JSON), 그룹 만들기·초대 코드 참여·내 그룹 목록, 문서 API는 그룹 멤버만(`DocumentAccess`/`GroupAccess`), 문서 목록·업로드는 `/api/groups/{groupId}/documents`. `/api/admin/**`은 관리자(데모 계정 + `ADMIN_EMAILS`). 시작 시 `DemoDataInitializer`가 데모 계정·"데모 그룹"을 만들고 그룹 없는 문서를 옮긴다. 프론트는 로그인·가입 화면, `authStore`/`groupStore`(Zustand), `apiFetch`(토큰 헤더, 401이면 로그아웃), `ProtectedRoute`, 새 그룹·초대 코드 창. 설명은 README "인증과 그룹"
-- 다음: Phase 1 배포(Render에 `JWT_SECRET`, `DEMO_PASSWORD` 등록 후 push) → Phase 2
+- 배포 (2026-12-10): Phase 1 반영. Vercel은 Root Directory를 `frontend`로 지정해야 git push 자동 배포가 된다 (이전 7일간 git 배포 실패 원인)
+- 완료 (2026-12-10, ROADMAP Phase 2): `chat_messages` 채팅 기록(사용자별, done까지 온 답변만 저장) + `GET /api/documents/{id}/chat/history`, 메인 화면 `/api/me/recent-documents`·`recent-questions`·`continue`(없으면 204). 프론트 목업(`mocks/`)은 모두 삭제
+- 다음: Phase 2 배포 → Phase 3 퀴즈
 - git 저장소 초기화 완료 (main 브랜치, 2026-12-03 첫 커밋)
 
 ## 로컬 환경 주의사항
