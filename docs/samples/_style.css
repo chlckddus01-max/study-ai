@@ -1,0 +1,13 @@
+@page { size: A4; margin: 22mm 20mm; }
+body { font-family: "Apple SD Gothic Neo", sans-serif; font-size: 11.5pt; line-height: 1.75; color: #1f2328; }
+h1 { font-size: 20pt; margin: 0 0 4mm; }
+h2 { font-size: 15pt; margin: 0 0 3mm; padding-bottom: 2mm; border-bottom: 1px solid #1f2328; }
+h3 { font-size: 12pt; margin: 5mm 0 1mm; }
+p { margin: 0 0 3mm; }
+.meta { color: #6b7280; font-size: 10pt; margin-bottom: 8mm; }
+.page { page-break-after: always; }
+.page:last-child { page-break-after: auto; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 4mm; font-size: 10.5pt; }
+th, td { border-bottom: 1px solid #d0d4d9; padding: 1.5mm 2mm; text-align: left; vertical-align: top; }
+th { border-bottom: 1px solid #1f2328; }
+.box { border-left: 3px solid #0f766e; padding: 1mm 0 1mm 4mm; margin: 3mm 0; color: #374151; }
