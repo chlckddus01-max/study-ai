@@ -20,6 +20,7 @@ AI 기반 스터디/학습 관리 플랫폼입니다.
 - [x] 회원/그룹: 가입·로그인(JWT), 스터디 그룹 만들기, 초대 코드로 참여, 그룹 멤버만 문서 보기·질문 (아래 "인증과 그룹")
 - [x] 채팅 기록 저장(사용자별, 새로고침해도 유지), 메인 화면 실제 데이터(이어서 공부하기, 최근 문서, 최근 질문)
 - [x] 객관식 퀴즈: AI 생성(응답 검사·1회 재시도), 한 문제씩 풀기, 채점·해설·근거 페이지, 다시 풀기와 최고 점수 (아래 "퀴즈")
+- [x] 학습 현황: 그룹 멤버별 퀴즈·점수·질문 수(전체/최근 7일), 내 오답 노트, 메인 화면 이번 주 요약 (아래 "학습 현황")
 
 ## 기술 스택
 
@@ -150,6 +151,9 @@ BACKEND_URL=http://localhost:8081 npx vite --port 5180 --strictPort
 | GET | `/api/groups/{groupId}/quizzes` | 위 모양의 목록 | 그룹의 모든 문서 퀴즈 (그룹 화면 "퀴즈" 탭) |
 | GET | `/api/quizzes/{quizId}` | `{id, documentId, documentName, questionCount, questions: [{id, orderNo, question, options}]}` | 문제와 보기. **정답·해설·근거 페이지는 없다** |
 | POST | `/api/quizzes/{quizId}/attempts` | `201 {attemptId, score, total, results: [{questionId, selectedIndex, answerIndex, correct, explanation, sourcePage, ...}]}` | 제출 `{answers: [{questionId, selectedIndex}]}` (안 고른 문제는 null → 오답). 여러 번 제출 가능 |
+| GET | `/api/groups/{groupId}/stats` | `{groupId, recentSince, members: [{userId, nickname, role, me, total, recent, lastActivityAt}]}` | 그룹 멤버별 학습 현황. `total`/`recent`(최근 7일) = `{quizCount, attemptCount, averageScore, questionCount}`. 멤버만 |
+| GET | `/api/me/wrong-answers?groupId=` | `[{questionId, quizId, documentId, documentName, groupName, question, options, selectedIndex, answerIndex, explanation, sourcePage, answeredAt}]` | 내 오답 노트 (최근순 50개, 같은 문제는 가장 최근에 틀린 것 하나). `groupId`는 선택 |
+| GET | `/api/me/weekly` | `{weekStart, quizCount, attemptCount, averageScore, wrongCount, questionCount}` | 메인 화면 이번 주 요약 (한국 시간 월요일 0시부터) |
 | POST | `/api/documents/{id}/embeddings` | 문서 (PROCESSING) | 임베딩 다시 하기 ("다시 시도" 버튼). 처리 중이거나 글자 없는 문서는 400 |
 | POST | `/api/admin/embeddings/backfill` | `{"queued":[16,54]}` | RAG 이전에 올린 문서(조각 없음)를 한꺼번에 임베딩. **관리자만**(데모 계정, `ADMIN_EMAILS`) |
 | GET | `/api/documents/{id}` | 문서 정보(`groupName` 포함) + `pages: [{pageNumber, text}]` | 상세 + 페이지별 추출 텍스트 |
@@ -310,6 +314,15 @@ docker compose down      # 종료 (-v: 데이터 볼륨까지 삭제)
 
 ### 기록
 - `quiz_attempts`(제출 1번 = 1줄, 점수) + `quiz_answers`(문제별 내 답, 맞았는지) → 다시 풀 수 있고, 목록의 "내 최고 점수"는 `GROUP BY`로 한 번에 구한다. 오답(`correct = false`)은 Phase 4 오답 노트에서 쓴다
+
+## 학습 현황
+
+- **새 테이블 없이** 기존 기록(`quiz_attempts`, `quiz_answers`, `chat_messages`)을 조회할 때마다 집계한다. 데이터가 적은 지금은 통계 테이블을 따로 두고 맞춰 갱신하는 것보다 단순하고 틀릴 일이 없다. 느려지면 그때 요약 테이블이나 캐시(Redis)를 둘 자리
+- 집계 쿼리는 `COUNT`, `AVG`, `FILTER (WHERE ...)`, `DISTINCT ON`처럼 SQL 기능을 많이 써서 JPQL 대신 `NamedParameterJdbcTemplate`으로 SQL을 그대로 썼다 (`StatsQueryRepository`)
+  - `FILTER`: 같은 묶음에서 조건에 맞는 줄만 따로 센다 → 전체 값과 최근 7일 값을 쿼리 한 번에
+  - `DISTINCT ON (문제 id)`: 같은 문제를 여러 번 틀렸으면 가장 최근 것 하나만 → 오답 노트가 중복으로 쌓이지 않는다
+- 그룹 현황은 **그 그룹 문서로 한 활동만** 센다. 평균 점수는 제출할 때마다의 정답률(맞힌 수 / 문제 수)의 평균
+- "이번 주"는 사용자 기준인 **한국 시간 월요일 0시**부터. 서버(Render)는 UTC로 돌기 때문에, 한국 시간 월요일 0시를 서버 시간대로 바꿔 DB 값과 비교한다
 
 ## AI 공급자: 개발은 Gemini(OpenAI 호환), 이후 OpenAI 전환 예정
 

@@ -50,7 +50,8 @@ study-ai/
 - 완료 (2026-12-10, ROADMAP Phase 3): 퀴즈. `quizzes`·`quiz_questions`(보기 jsonb)·`quiz_attempts`·`quiz_answers`. 생성은 조각을 고르게 골라 AI JSON 요청 → `QuizDraftValidator` 검사 → 틀리면 이유를 붙여 1번 재시도 → 그래도 틀리면 503. `GET /api/quizzes/{id}`에는 정답이 없고 채점은 서버(`POST .../attempts`). 프론트 `/quizzes/:quizId`(풀기·결과), 문서 상세 `?page=N`, 그룹 "퀴즈" 탭. 설명은 README "퀴즈"
 - 테스트는 컨텍스트마다 DB 연결 풀이 생기므로 테스트 설정에서 풀 크기를 3으로 제한했다 (Postgres "too many clients" 방지)
 - 배포 (2026-12-10): Phase 3 반영, 운영 DB에 퀴즈 테이블 4개 생성
-- 다음: ROADMAP Phase 4 학습 현황 + 오답 노트
+- 완료 (2026-12-10, ROADMAP Phase 4): 학습 현황. 새 테이블 없이 `StatsQueryRepository`(NamedParameterJdbcTemplate, FILTER/DISTINCT ON)로 집계. `GET /api/groups/{groupId}/stats`(멤버별 전체/최근 7일), `/api/me/wrong-answers`(같은 문제는 최근 오답 하나), `/api/me/weekly`(한국 시간 월요일부터). 프론트는 그룹 "학습 현황" 탭(표 + 내 오답 노트), 메인 "이번 주 학습". 설명은 README "학습 현황"
+- 다음: Phase 4 배포 → Phase 5 포트폴리오 마무리
 - git 저장소 초기화 완료 (main 브랜치, 2026-12-03 첫 커밋)
 
 ## 로컬 환경 주의사항
