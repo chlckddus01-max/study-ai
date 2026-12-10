@@ -9,7 +9,9 @@ import org.springframework.stereotype.Repository;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -82,6 +84,59 @@ public class StatsQueryRepository {
                         new Activity(rs.getLong("quizzes_recent"), rs.getLong("attempts_recent"),
                                 percent(rs, "avg_pct_recent"), rs.getLong("questions_recent")),
                         toLocal(rs.getTimestamp("last_at"))));
+    }
+
+    /**
+     * 내 오답 (최근에 틀린 순, 최대 limit개). 지금도 멤버인 그룹의 문서만. groupId가 null이면 모든 그룹.
+     * DISTINCT ON (문제 id): 같은 문제를 여러 번 틀렸으면 "가장 최근에 틀린 것" 한 줄만 남긴다 (PostgreSQL 문법).
+     * 보기(jsonb 배열)는 jsonb_array_elements_text로 풀어 text[] 배열로 받는다.
+     */
+    public List<WrongAnswer> wrongAnswers(long userId, Long groupId, int limit) {
+        String sql = """
+                SELECT * FROM (
+                    SELECT DISTINCT ON (qq.id)
+                           qq.id AS question_id, q.id AS quiz_id, d.id AS document_id, d.file_name,
+                           g.id AS group_id, g.name AS group_name, qq.question,
+                           ARRAY(SELECT jsonb_array_elements_text(qq.options)) AS options,
+                           qa.selected_index, qq.answer_index, qq.explanation, qq.source_page, t.submitted_at
+                    FROM quiz_answers qa
+                        JOIN quiz_attempts t ON t.id = qa.attempt_id
+                        JOIN quiz_questions qq ON qq.id = qa.question_id
+                        JOIN quizzes q ON q.id = qq.quiz_id
+                        JOIN documents d ON d.id = q.document_id
+                        JOIN study_groups g ON g.id = d.group_id
+                        JOIN group_members gm ON gm.group_id = d.group_id AND gm.user_id = :userId
+                    WHERE t.user_id = :userId AND qa.correct = false
+                      AND (CAST(:groupId AS BIGINT) IS NULL OR d.group_id = :groupId)
+                    ORDER BY qq.id, t.submitted_at DESC, t.id DESC
+                ) latest
+                ORDER BY submitted_at DESC, question_id
+                LIMIT :limit
+                """;
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("userId", userId).addValue("groupId", groupId).addValue("limit", limit);
+        return jdbc.query(sql, params, (rs, i) -> new WrongAnswer(
+                rs.getLong("question_id"), rs.getLong("quiz_id"), rs.getLong("document_id"), rs.getString("file_name"),
+                rs.getLong("group_id"), rs.getString("group_name"), rs.getString("question"),
+                Arrays.asList((String[]) rs.getArray("options").getArray()),
+                (Integer) rs.getObject("selected_index"), rs.getInt("answer_index"), rs.getString("explanation"),
+                rs.getInt("source_page"), toLocal(rs.getTimestamp("submitted_at"))));
+    }
+
+    /** since 이후 내 퀴즈 제출·질문 요약 (모든 그룹) */
+    public WeeklySummary weekly(long userId, LocalDateTime since, LocalDate weekStart) {
+        String sql = """
+                SELECT COUNT(DISTINCT t.quiz_id) AS quizzes, COUNT(*) AS attempts,
+                       AVG(t.score * 100.0 / t.total) AS avg_pct,
+                       COALESCE(SUM(t.total - t.score), 0) AS wrong,
+                       (SELECT COUNT(*) FROM chat_messages m
+                        WHERE m.user_id = :userId AND m.role = 'USER' AND m.created_at >= :since) AS questions
+                FROM quiz_attempts t
+                WHERE t.user_id = :userId AND t.submitted_at >= :since
+                """;
+        return jdbc.queryForObject(sql, new MapSqlParameterSource().addValue("userId", userId).addValue("since", since),
+                (rs, i) -> new WeeklySummary(weekStart, rs.getLong("quizzes"), rs.getLong("attempts"),
+                        percent(rs, "avg_pct"), rs.getLong("wrong"), rs.getLong("questions")));
     }
 
     static Integer percent(ResultSet rs, String column) throws SQLException {
