@@ -23,7 +23,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider tokenProvider;
 
-    @Transactional
+    // 트랜잭션으로 묶지 않는다: unique 위반 예외를 잡아 409로 바꾸려면, 그 예외가 바깥 트랜잭션을 실패로 만들면 안 된다
     public UserResponse signup(AuthController.SignupRequest request) {
         String email = normalizeEmail(request.email());
         if (userRepository.existsByEmail(email)) {
