@@ -1,12 +1,7 @@
 // 백엔드 API가 생기기 전까지 쓰는 목업 데이터.
 // API가 준비되면 이 파일 대신 fetch로 받아오게 바꾼다.
-import type { Group, LastStudy, RecentDocument, RecentQuestion } from '../types/api'
-
-export const mockGroups: Group[] = [
-  { id: 1, name: '운영체제 스터디' },
-  { id: 2, name: '네트워크 기초' },
-  { id: 3, name: '알고리즘 주 2회' },
-]
+// (그룹 목록 목업은 실제 API GET /api/groups/me로 바꿔서 지웠다)
+import type { LastStudy, RecentDocument, RecentQuestion } from '../types/api'
 
 export const mockLastStudy: LastStudy = {
   documentId: 101,

@@ -1,0 +1,48 @@
+.backdrop {
+  position: fixed;
+  inset: 0; /* top/right/bottom/left 모두 0 → 화면 전체를 덮는다 */
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(30 36 48 / 0.35); /* --ink 색을 반투명하게 */
+}
+
+.dialog {
+  width: 100%;
+  max-width: 420px;
+  padding: 22px 24px 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 12px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--ink); /* 목록처럼 먹색 선 하나로 머리와 내용을 나눈다 */
+}
+
+.title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.close {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.close:hover {
+  background: var(--bg-sidebar);
+  color: var(--ink);
+}

@@ -1,19 +1,39 @@
-// 그룹 문서 화면(SCR-001)이 쓰는 데이터 가져오기 함수.
-// 문서 목록과 업로드는 진짜 백엔드 API를 부르고, 그룹 정보는 아직 목업이다.
-// 모든 요청은 apiFetch를 거쳐 로그인 토큰이 붙는다 (api/client.ts)
-import { apiFetch, toApiError } from './client'
-import { mockGroups } from '../mocks/mainData'
-import type { DocumentStatus, Group, GroupDocument } from '../types/api'
+// 그룹과 그룹 문서 화면(SCR-001)이 쓰는 API 함수.
+// 모든 요청은 apiFetch / apiJson을 거쳐 로그인 토큰이 붙는다 (api/client.ts)
+import { apiFetch, apiJson, toApiError } from './client'
+import type { DocumentStatus, Group, GroupDetail, GroupDocument } from '../types/api'
 
-function mockResponse<T>(data: T): Promise<T> {
-  return new Promise((resolve) => setTimeout(() => resolve(data), 200))
+// ── 그룹 ──
+
+// GET /api/groups/me — 내가 속한 그룹 목록 (멤버 수, 문서 수 포함)
+export function fetchMyGroups(): Promise<Group[]> {
+  return apiJson<Group[]>('/api/groups/me', { fallback: '그룹 목록을 불러오지 못했어요.' })
 }
 
-// 백엔드가 생기면 예: GET /api/groups/:groupId
-// 없는 그룹이면 null
-export function fetchGroup(groupId: number): Promise<Group | null> {
-  return mockResponse(mockGroups.find((g) => g.id === groupId) ?? null)
+// GET /api/groups/:groupId — 그룹 상세 (초대 코드, 멤버 목록). 멤버가 아니면 403 → ApiError
+export function fetchGroup(groupId: number): Promise<GroupDetail> {
+  return apiJson<GroupDetail>(`/api/groups/${groupId}`, { fallback: '그룹을 불러오지 못했어요.' })
 }
+
+// POST /api/groups — 그룹 만들기. 만든 사람은 OWNER가 되고 응답에 초대 코드가 들어 있다
+export function createGroup(name: string, description: string): Promise<GroupDetail> {
+  return apiJson<GroupDetail>('/api/groups', {
+    method: 'POST',
+    body: { name, description },
+    fallback: '그룹을 만들지 못했어요. 잠시 후 다시 시도해 주세요.',
+  })
+}
+
+// POST /api/groups/join — 초대 코드로 참여. 이미 멤버여도 성공, 없는 코드면 404
+export function joinGroup(inviteCode: string): Promise<GroupDetail> {
+  return apiJson<GroupDetail>('/api/groups/join', {
+    method: 'POST',
+    body: { inviteCode },
+    fallback: '그룹에 참여하지 못했어요. 잠시 후 다시 시도해 주세요.',
+  })
+}
+
+// ── 그룹 문서 ──
 
 // 백엔드가 실제로 보내는 문서 모양 (backend의 DocumentResponse.java와 같다)
 // 화면용 타입(GroupDocument)과 조금 달라서, 아래 toGroupDocument에서 바꿔 준다.
@@ -27,6 +47,7 @@ type DocumentResponse = {
   groupId: number
   errorMessage: string | null
   progress: number | null // 처리 진행률 0~100 (PROCESSING일 때만 의미 있음)
+  uploaderNickname: string | null // 올린 사람 닉네임 (목록·업로드 응답에만 들어 있다)
 }
 
 // 백엔드 응답 → 화면에서 쓰는 모양
@@ -34,7 +55,7 @@ function toGroupDocument(doc: DocumentResponse): GroupDocument {
   return {
     id: doc.id,
     fileName: doc.fileName,
-    uploaderName: `사용자 ${doc.userId}`, // 로그인/회원 기능이 생기면 실제 이름으로
+    uploaderName: doc.uploaderNickname ?? '',
     uploadedAt: doc.uploadedAt,
     pageCount: doc.pageCount ?? 0,
     status: doc.status,

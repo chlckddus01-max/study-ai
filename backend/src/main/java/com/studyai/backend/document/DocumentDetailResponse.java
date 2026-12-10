@@ -12,15 +12,16 @@ public record DocumentDetailResponse(
         LocalDateTime uploadedAt,
         Long userId,
         Long groupId,
+        String groupName,         // 상단 바 "← 그룹 이름"에 쓴다
         String errorMessage,
         List<PageResponse> pages
 ) {
     public record PageResponse(int pageNumber, String text) {
     }
 
-    public static DocumentDetailResponse from(Document doc, List<DocumentPage> pages) {
+    public static DocumentDetailResponse from(Document doc, String groupName, List<DocumentPage> pages) {
         return new DocumentDetailResponse(doc.getId(), doc.getFileName(), doc.getStatus(), doc.getPageCount(),
-                doc.getUploadedAt(), doc.getUserId(), doc.getGroupId(), doc.getErrorMessage(),
+                doc.getUploadedAt(), doc.getUserId(), doc.getGroupId(), groupName, doc.getErrorMessage(),
                 pages.stream().map(p -> new PageResponse(p.getPageNumber(), p.getContent())).toList());
     }
 }

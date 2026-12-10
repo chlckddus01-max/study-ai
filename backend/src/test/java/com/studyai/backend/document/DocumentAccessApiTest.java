@@ -99,10 +99,12 @@ class DocumentAccessApiTest {
     void joinedMemberCanReadAndAsk() throws Exception {
         mockMvc.perform(get("/api/groups/{g}/documents", groupId).header(HttpHeaders.AUTHORIZATION, b))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(documentId));
+                .andExpect(jsonPath("$[0].id").value(documentId))
+                .andExpect(jsonPath("$[0].uploaderNickname").value("alice"));
         mockMvc.perform(get("/api/documents/{id}", documentId).header(HttpHeaders.AUTHORIZATION, b))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.fileName").value("os.pdf"));
+                .andExpect(jsonPath("$.fileName").value("os.pdf"))
+                .andExpect(jsonPath("$.groupName").value("alice의 그룹"));
         mockMvc.perform(get("/api/documents/{id}/file", documentId).header(HttpHeaders.AUTHORIZATION, b))
                 .andExpect(status().isOk());
         // 질문: SSE 스트림이 시작된다

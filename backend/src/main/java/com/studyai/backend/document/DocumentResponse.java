@@ -12,11 +12,16 @@ public record DocumentResponse(
         Long userId,
         Long groupId,
         String errorMessage,
-        Integer progress
+        Integer progress,
+        String uploaderNickname   // 올린 사람 닉네임 (목록·업로드 응답에만. 그 밖에는 null)
 ) {
     public static DocumentResponse from(Document doc) {
+        return from(doc, null);
+    }
+
+    public static DocumentResponse from(Document doc, String uploaderNickname) {
         return new DocumentResponse(doc.getId(), doc.getFileName(), doc.getStatus(), doc.getPageCount(),
                 doc.getUploadedAt(), doc.getUserId(), doc.getGroupId(), doc.getErrorMessage(),
-                doc.getProgress());
+                doc.getProgress(), uploaderNickname);
     }
 }

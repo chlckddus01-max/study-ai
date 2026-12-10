@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import { fetchGroup, fetchGroupDocuments, retryDocument, uploadDocument } from '../../api/groupApi'
 import StatusBadge from '../../components/StatusBadge/StatusBadge'
-import type { Group, GroupDocument } from '../../types/api'
+import type { GroupDetail, GroupDocument } from '../../types/api'
 import { formatMonthDot } from '../../utils/date'
 import styles from './GroupDocumentsPage.module.css'
 
@@ -26,7 +26,7 @@ function GroupDocumentsPage() {
   const { groupId } = useParams()
   const id = Number(groupId)
 
-  const [group, setGroup] = useState<Group | null>(null)
+  const [group, setGroup] = useState<GroupDetail | null>(null)
   const [documents, setDocuments] = useState<GroupDocument[]>([])
   // 그룹 화면을 열 수 없을 때의 문구 (멤버가 아님 403, 없는 그룹 404 등). null이면 문제없음
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -46,9 +46,13 @@ function GroupDocumentsPage() {
   useEffect(() => {
     // 응답이 오기 전에 다른 그룹으로 이동하면, 늦게 온 이전 그룹 응답은 무시한다.
     let ignore = false
-    fetchGroup(id).then((g) => {
-      if (!ignore) setGroup(g)
-    })
+    fetchGroup(id)
+      .then((g) => {
+        if (!ignore) setGroup(g)
+      })
+      .catch(() => {
+        // 실패 이유(403 등)는 아래 문서 목록 요청의 catch에서 화면에 보여 준다 (같은 이유로 둘 다 실패한다)
+      })
     fetchGroupDocuments(id)
       .then((docs) => {
         if (ignore) return
@@ -89,7 +93,10 @@ function GroupDocumentsPage() {
   async function handleRetry(documentId: number) {
     try {
       const updated = await retryDocument(documentId)
-      setDocuments((prev) => prev.map((d) => (d.id === documentId ? updated : d)))
+      // 다시 시도 응답에는 올린 사람 닉네임이 없어서, 원래 줄의 이름을 그대로 둔다
+      setDocuments((prev) =>
+        prev.map((d) => (d.id === documentId ? { ...updated, uploaderName: d.uploaderName } : d)),
+      )
     } catch (e) {
       const message = e instanceof Error ? e.message : '다시 시도하지 못했어요.'
       // 실패 이유를 그 줄의 에러 문구 자리에 보여 준다
@@ -155,6 +162,15 @@ function GroupDocumentsPage() {
         <p className={styles.label}>스터디 그룹</p>
         {/* group?.name: group이 null이면 에러 대신 undefined → 아무것도 안 그림 (데이터 오기 전) */}
         <h1 className={styles.title}>{group?.name}</h1>
+        {group?.description && <p className={styles.description}>{group.description}</p>}
+        {/* 멤버 수 + 초대 코드 (그룹 정보가 온 뒤에만) */}
+        {group && (
+          <div className={styles.groupMeta}>
+            <span>멤버 {group.memberCount}명</span>
+            <span className={styles.metaDivider} />
+            <InviteCode code={group.inviteCode} />
+          </div>
+        )}
       </header>
 
       {/* 탭 */}
@@ -231,6 +247,31 @@ function GroupDocumentsPage() {
         </section>
       )}
     </div>
+  )
+}
+
+// 초대 코드 + 복사 버튼. 복사하면 2초 동안 "복사했어요"로 바뀐다
+function InviteCode({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false)
+
+  async function copy() {
+    try {
+      // navigator.clipboard: 브라우저의 클립보드(복사·붙여넣기 공간). https나 localhost에서만 쓸 수 있다
+      await navigator.clipboard.writeText(code)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      // 복사가 막힌 환경이면 코드를 직접 선택해서 복사하면 된다 (코드는 화면에 그대로 보인다)
+    }
+  }
+
+  return (
+    <span className={styles.invite}>
+      초대 코드 <code className={styles.inviteCode}>{code}</code>
+      <button type="button" className={styles.copyButton} onClick={copy}>
+        {copied ? '복사했어요' : '복사'}
+      </button>
+    </span>
   )
 }
 

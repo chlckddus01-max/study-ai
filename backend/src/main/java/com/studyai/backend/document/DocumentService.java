@@ -3,6 +3,10 @@ package com.studyai.backend.document;
 import com.studyai.backend.common.InvalidRequestException;
 import com.studyai.backend.common.NotFoundException;
 import com.studyai.backend.group.GroupAccess;
+import com.studyai.backend.group.StudyGroup;
+import com.studyai.backend.group.StudyGroupRepository;
+import com.studyai.backend.user.User;
+import com.studyai.backend.user.UserRepository;
 import com.studyai.backend.rag.EmbeddingJobQueue;
 import com.studyai.backend.storage.StorageService;
 import lombok.RequiredArgsConstructor;
@@ -15,6 +19,9 @@ import java.io.IOException;
 import java.text.Normalizer;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 업로드 → 파일 저장 → 페이지별 텍스트 추출 → 임베딩 큐에 등록. 임베딩은 백그라운드에서 하고, 끝나면 DONE.
@@ -40,11 +47,14 @@ public class DocumentService {
     private final EmbeddingJobQueue embeddingJobs;
     private final DocumentAccess documentAccess;
     private final GroupAccess groupAccess;
+    private final UserRepository userRepository;
+    private final StudyGroupRepository groupRepository;
 
     /** 그룹에 PDF 업로드. 그룹 멤버만 (아니면 403) */
     public DocumentResponse upload(Long groupId, Long userId, MultipartFile file) {
         groupAccess.requireMember(groupId, userId);
         byte[] content = readAndValidate(file);
+        String nickname = userRepository.findById(userId).map(User::getNickname).orElse(null);
 
         // ① PROCESSING 상태로 먼저 저장 → id가 생긴다
         Document doc = documentRepository.save(
@@ -56,7 +66,7 @@ public class DocumentService {
         } catch (RuntimeException e) {
             log.error("파일 저장 실패 documentId={}", doc.getId(), e);
             doc.markFailed("파일을 저장하지 못했어요");
-            return DocumentResponse.from(documentRepository.save(doc));
+            return DocumentResponse.from(documentRepository.save(doc), nickname);
         }
 
         // ③ 페이지별 텍스트 추출 → document_pages에 저장
@@ -65,7 +75,7 @@ public class DocumentService {
             result = extractor.extract(content);
             if (result.pages().isEmpty()) {
                 doc.markFailed("글자를 읽지 못했어요 (스캔 이미지일 수 있어요)");
-                return DocumentResponse.from(documentRepository.save(doc));
+                return DocumentResponse.from(documentRepository.save(doc), nickname);
             }
             Document owner = doc;
             List<DocumentPage> pages = result.pages().stream()
@@ -78,27 +88,33 @@ public class DocumentService {
             // 놓치면 문서가 PROCESSING 상태로 영원히 남는다.
             log.warn("텍스트 추출 실패 documentId={}: {}", doc.getId(), e.toString());
             doc.markFailed("PDF를 읽지 못했어요. 파일이 손상되었을 수 있어요");
-            return DocumentResponse.from(documentRepository.save(doc));
+            return DocumentResponse.from(documentRepository.save(doc), nickname);
         }
 
         // ④ 임베딩은 백그라운드에서. 실패해도 페이지 텍스트가 남아 있어 임베딩만 다시 할 수 있다
         Document saved = documentRepository.save(doc);
         embeddingJobs.submit(saved.getId());
-        return DocumentResponse.from(saved);
+        return DocumentResponse.from(saved, nickname);
     }
 
     /** 그룹의 문서 목록 (최신순). 그룹 멤버만 */
     public List<DocumentResponse> findByGroup(Long groupId, Long userId) {
         groupAccess.requireMember(groupId, userId);
-        return documentRepository.findByGroupIdOrderByUploadedAtDescIdDesc(groupId).stream()
-                .map(DocumentResponse::from)
+        List<Document> docs = documentRepository.findByGroupIdOrderByUploadedAtDescIdDesc(groupId);
+        // 올린 사람 닉네임: 문서마다 사용자를 따로 조회하지 않고 id를 모아 한 번에 (WHERE id IN (...))
+        Set<Long> userIds = docs.stream().map(Document::getUserId).collect(Collectors.toSet());
+        Map<Long, String> nicknames = userRepository.findAllById(userIds).stream()
+                .collect(Collectors.toMap(User::getId, User::getNickname));
+        return docs.stream()
+                .map(doc -> DocumentResponse.from(doc, nicknames.get(doc.getUserId())))
                 .toList();
     }
 
     /** 문서 상세. 문서가 속한 그룹의 멤버만 */
     public DocumentDetailResponse findById(Long id, Long userId) {
         Document doc = documentAccess.requireMember(id, userId);
-        return DocumentDetailResponse.from(doc, pageRepository.findByDocumentIdOrderByPageNumber(id));
+        String groupName = groupRepository.findById(doc.getGroupId()).map(StudyGroup::getName).orElse(null);
+        return DocumentDetailResponse.from(doc, groupName, pageRepository.findByDocumentIdOrderByPageNumber(id));
     }
 
     /** 저장된 원본 PDF. 문서나 파일이 없으면 404, 그룹 멤버가 아니면 403 */

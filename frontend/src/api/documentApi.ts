@@ -1,9 +1,8 @@
 // 문서 상세 + 채팅 화면(SCR-002)이 쓰는 함수.
-// 문서 정보·PDF·채팅 답변은 진짜 백엔드 API, 이전 대화와 그룹 이름은 아직 목업이다.
+// 문서 정보·PDF·채팅 답변은 진짜 백엔드 API, 이전 대화는 아직 목업이다 (대화 저장은 다음 단계).
 import { apiFetch, toApiError } from './client'
 import { apiUrl } from './config'
 import { mockChatHistory } from '../mocks/chatData'
-import { mockGroups } from '../mocks/mainData'
 import type { ChatMessage, DocumentDetail, DocumentSummary } from '../types/api'
 
 function mockResponse<T>(data: T): Promise<T> {
@@ -17,6 +16,7 @@ type DocumentDetailResponse = {
   fileName: string
   pageCount: number | null
   groupId: number
+  groupName: string | null
 }
 
 // GET /api/documents/:documentId — 문서가 속한 그룹의 멤버만
@@ -29,8 +29,7 @@ export async function fetchDocument(documentId: number): Promise<DocumentDetail>
     id: doc.id,
     fileName: doc.fileName,
     groupId: doc.groupId,
-    // 그룹 API가 아직 없어서 이름은 목업 그룹 목록에서 찾는다
-    groupName: mockGroups.find((g) => g.id === doc.groupId)?.name ?? '',
+    groupName: doc.groupName ?? '',
     pageCount: doc.pageCount ?? 0,
     // 원본 PDF를 내려주는 주소. PDF 뷰어(react-pdf)가 이 주소로 파일을 읽는다 (토큰 헤더는 PdfViewer가 붙인다)
     fileUrl: apiUrl(`/api/documents/${documentId}/file`),

@@ -1,25 +1,30 @@
+import { useState } from 'react'
 import { NavLink } from 'react-router'
 import { useAuthStore } from '../../stores/authStore'
-import type { Group } from '../../types/api'
+import { useGroupStore } from '../../stores/groupStore'
+import CreateGroupDialog from '../GroupDialogs/CreateGroupDialog'
+import JoinGroupDialog from '../GroupDialogs/JoinGroupDialog'
 import styles from './Sidebar.module.css'
-
-// props의 모양을 타입으로 정의한다. 부모(AppShell)는 이 모양대로 값을 넘겨야 하고,
-// 빠뜨리거나 타입이 다르면 TypeScript가 컴파일 단계에서 알려준다.
-type SidebarProps = {
-  groups: Group[]
-}
 
 // NavLink는 현재 URL과 자기 경로가 같으면 isActive=true를 넘겨준다 → 선택된 메뉴 스타일에 사용
 function menuClass({ isActive }: { isActive: boolean }) {
   return isActive ? `${styles.menuItem} ${styles.active}` : styles.menuItem
 }
 
-// 왼쪽 메뉴 (DESIGN.md 4절). 데이터를 직접 가져오지 않고, 받은 groups를 그리기만 한다.
-// { groups }: props 객체에서 groups만 꺼내 쓰는 "구조 분해" 문법 (props.groups와 같음)
-function Sidebar({ groups }: SidebarProps) {
-  // 로그인 정보는 props가 아니라 저장소(Zustand)에서 바로 꺼낸다
+// 왼쪽 메뉴 (DESIGN.md 4절). 그룹 목록과 로그인 정보는 저장소(Zustand)에서 바로 꺼낸다.
+function Sidebar() {
   const user = useAuthStore((s) => s.user)
   const logout = useAuthStore((s) => s.logout)
+  const groups = useGroupStore((s) => s.groups)
+  const resetGroups = useGroupStore((s) => s.reset)
+
+  // 지금 열려 있는 창. null이면 아무 창도 안 열림
+  const [dialog, setDialog] = useState<'create' | 'join' | null>(null)
+
+  function handleLogout() {
+    resetGroups() // 다음에 로그인한 사람에게 이전 그룹 목록이 보이지 않게
+    logout() // 토큰을 지우면 ProtectedRoute가 로그인 화면으로 보낸다
+  }
 
   return (
     <aside className={styles.sidebar}>
@@ -42,8 +47,12 @@ function Sidebar({ groups }: SidebarProps) {
             {group.name}
           </NavLink>
         ))}
-        <button type="button" className={styles.newGroup}>
+        {groups.length === 0 && <p className={styles.emptyGroups}>아직 참여한 그룹이 없어요</p>}
+        <button type="button" className={styles.newGroup} onClick={() => setDialog('create')}>
           ＋ 새 그룹
+        </button>
+        <button type="button" className={styles.joinGroup} onClick={() => setDialog('join')}>
+          초대 코드로 참여
         </button>
       </nav>
 
@@ -51,11 +60,14 @@ function Sidebar({ groups }: SidebarProps) {
         {/* 닉네임 첫 글자를 아바타로 (?. : user가 null이면 에러 대신 undefined) */}
         <span className={styles.avatar}>{user?.nickname.charAt(0)}</span>
         <span className={styles.nickname}>{user?.nickname}</span>
-        {/* 로그아웃: 저장소의 토큰을 지우면 ProtectedRoute가 로그인 화면으로 보낸다 */}
-        <button type="button" className={styles.logout} onClick={logout}>
+        <button type="button" className={styles.logout} onClick={handleLogout}>
           로그아웃
         </button>
       </div>
+
+      {/* 열린 창만 그린다. onClose로 setDialog(null)을 넘겨서, 창이 "닫아 줘"라고 하면 닫힌다 */}
+      {dialog === 'create' && <CreateGroupDialog onClose={() => setDialog(null)} />}
+      {dialog === 'join' && <JoinGroupDialog onClose={() => setDialog(null)} />}
     </aside>
   )
 }

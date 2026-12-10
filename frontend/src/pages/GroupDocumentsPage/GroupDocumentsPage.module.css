@@ -19,6 +19,58 @@
   letter-spacing: -0.5px;
 }
 
+/* 그룹 설명, 멤버 수·초대 코드 줄 */
+.description {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.groupMeta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.metaDivider {
+  width: 1px;
+  height: 12px;
+  background: var(--border-strong);
+}
+
+.invite {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inviteCode {
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  font-family: inherit;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  color: var(--accent);
+}
+
+.copyButton {
+  padding: 3px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.copyButton:hover {
+  border-color: var(--ink-2);
+  color: var(--ink);
+}
+
 /* 탭 */
 .tabs {
   display: flex;

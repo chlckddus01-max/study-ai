@@ -10,10 +10,31 @@ export type User = {
 // 문서 처리 상태: 이 세 문자열 중 하나만 허용하는 "유니온 타입"
 export type DocumentStatus = 'DONE' | 'PROCESSING' | 'FAILED'
 
-// GET /api/groups/me
+// 그룹 안에서의 역할: 만든 사람 OWNER / 초대 코드로 참여한 사람 MEMBER
+export type GroupRole = 'OWNER' | 'MEMBER'
+
+// GET /api/groups/me 의 한 줄 (backend의 GroupResponses.GroupSummary)
 export type Group = {
   id: number
   name: string
+  description: string | null
+  myRole: GroupRole
+  memberCount: number
+  documentCount: number
+}
+
+// GET /api/groups/:groupId (그룹 상세: 초대 코드와 멤버 목록. 멤버만 볼 수 있다)
+// "Group & { ... }": Group의 필드를 전부 갖고, 거기에 아래 필드를 더한 타입
+export type GroupDetail = Group & {
+  inviteCode: string
+  members: GroupMember[]
+}
+
+export type GroupMember = {
+  userId: number
+  nickname: string
+  role: GroupRole
+  joinedAt: string
 }
 
 // GET /api/documents/recent
@@ -40,7 +61,7 @@ export type LastStudy = {
   lastQuestion: string
 }
 
-// GET /api/documents (화면용으로 바꾼 모양. groupApi.ts의 toGroupDocument 참고)
+// GET /api/groups/:groupId/documents (화면용으로 바꾼 모양. groupApi.ts의 toGroupDocument 참고)
 // ?: 있어도 되고 없어도 되는 "선택" 필드. 상태에 따라 필요한 값만 채운다.
 export type GroupDocument = {
   id: number
@@ -53,7 +74,7 @@ export type GroupDocument = {
   errorMessage?: string // FAILED일 때 실패 이유
 }
 
-// GET /api/documents/:documentId (API 미정, 지금은 목업)
+// GET /api/documents/:documentId (화면용으로 바꾼 모양)
 export type DocumentDetail = {
   id: number
   fileName: string

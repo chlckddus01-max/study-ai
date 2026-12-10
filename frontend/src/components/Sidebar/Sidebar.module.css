@@ -67,6 +67,25 @@
   color: var(--accent-hover);
 }
 
+.joinGroup {
+  padding: 4px 12px 8px;
+  border: none;
+  background: none;
+  text-align: left;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.joinGroup:hover {
+  color: var(--ink);
+}
+
+.emptyGroups {
+  padding: 4px 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
 .profile {
   margin-top: auto; /* 남은 세로 공간을 위에 몰아 넣어서 맨 아래로 붙인다 */
   display: flex;
