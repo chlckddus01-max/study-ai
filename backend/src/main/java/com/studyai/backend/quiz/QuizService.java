@@ -2,11 +2,18 @@ package com.studyai.backend.quiz;
 
 import com.studyai.backend.common.AiUnavailableException;
 import com.studyai.backend.common.InvalidRequestException;
+import com.studyai.backend.common.NotFoundException;
 import com.studyai.backend.document.Document;
+import com.studyai.backend.document.DocumentAccess;
 import com.studyai.backend.document.DocumentStatus;
+import com.studyai.backend.group.GroupAccess;
 import com.studyai.backend.quiz.QuizAi.DraftQuestion;
 import com.studyai.backend.quiz.QuizAi.QuizDraft;
+import com.studyai.backend.quiz.QuizResponses.AttemptResult;
+import com.studyai.backend.quiz.QuizResponses.QuestionResult;
+import com.studyai.backend.quiz.QuizResponses.QuestionView;
 import com.studyai.backend.quiz.QuizResponses.QuizSummary;
+import com.studyai.backend.quiz.QuizResponses.QuizView;
 import com.studyai.backend.rag.DocumentChunkRepository;
 import com.studyai.backend.rag.DocumentChunkRepository.PageText;
 import com.studyai.backend.user.User;
@@ -17,7 +24,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -34,17 +44,27 @@ public class QuizService {
     private final DocumentChunkRepository chunkRepository;
     private final QuizRepository quizRepository;
     private final QuizQuestionRepository questionRepository;
+    private final QuizAttemptRepository attemptRepository;
+    private final QuizAnswerRepository answerRepository;
+    private final DocumentAccess documentAccess;
+    private final GroupAccess groupAccess;
     private final UserRepository userRepository;
     private final QuizAi ai;
     private final TransactionTemplate tx;
     private final int minChunkChars;
 
     public QuizService(DocumentChunkRepository chunkRepository, QuizRepository quizRepository,
-                       QuizQuestionRepository questionRepository, UserRepository userRepository, QuizAi ai,
+                       QuizQuestionRepository questionRepository, QuizAttemptRepository attemptRepository,
+                       QuizAnswerRepository answerRepository, DocumentAccess documentAccess, GroupAccess groupAccess,
+                       UserRepository userRepository, QuizAi ai,
                        TransactionTemplate tx, @Value("${app.rag.min-chunk-chars}") int minChunkChars) {
         this.chunkRepository = chunkRepository;
         this.quizRepository = quizRepository;
         this.questionRepository = questionRepository;
+        this.attemptRepository = attemptRepository;
+        this.answerRepository = answerRepository;
+        this.documentAccess = documentAccess;
+        this.groupAccess = groupAccess;
         this.userRepository = userRepository;
         this.ai = ai;
         this.tx = tx;
@@ -79,6 +99,97 @@ public class QuizService {
         return new QuizSummary(quiz.getId(), doc.getId(), doc.getFileName(), count, quiz.getCreatedAt(),
                 nickname, null, 0);
     }
+
+    // ── 목록 ──
+
+    /** 문서의 퀴즈 목록 (최신순, 내 최고 점수 포함) */
+    public List<QuizSummary> listByDocument(Long documentId, Long userId) {
+        documentAccess.requireMember(documentId, userId);
+        return withMyScores(quizRepository.findRowsByDocument(documentId), userId);
+    }
+
+    /** 그룹의 모든 문서의 퀴즈 목록 (그룹 화면 "퀴즈" 탭) */
+    public List<QuizSummary> listByGroup(Long groupId, Long userId) {
+        groupAccess.requireMember(groupId, userId);
+        return withMyScores(quizRepository.findRowsByGroup(groupId), userId);
+    }
+
+    private List<QuizSummary> withMyScores(List<QuizRow> rows, Long userId) {
+        if (rows.isEmpty()) return List.of();
+        Map<Long, BestScore> best = attemptRepository.findBestScores(userId, rows.stream().map(QuizRow::id).toList())
+                .stream().collect(Collectors.toMap(BestScore::quizId, Function.identity()));
+        return rows.stream().map(r -> {
+            BestScore b = best.get(r.id());
+            return new QuizSummary(r.id(), r.documentId(), r.documentName(), r.questionCount(), r.createdAt(),
+                    r.createdByNickname(), b == null ? null : b.bestScore(), b == null ? 0 : b.attemptCount());
+        }).toList();
+    }
+
+    // ── 풀기 ──
+
+    /** 푸는 화면용 문제와 보기. 정답·해설·근거 페이지는 넣지 않는다 */
+    public QuizView view(Long quizId, Long userId) {
+        Quiz quiz = requireQuiz(quizId);
+        Document doc = documentAccess.requireMember(quiz.getDocumentId(), userId);
+        List<QuestionView> questions = questionRepository.findByQuizIdOrderByOrderNo(quizId).stream()
+                .map(q -> new QuestionView(q.getId(), q.getOrderNo(), q.getQuestion(), q.getOptions()))
+                .toList();
+        return new QuizView(quiz.getId(), doc.getId(), doc.getFileName(), quiz.getQuestionCount(), questions);
+    }
+
+    /**
+     * 제출과 채점. 고르지 않은 문제는 오답(selectedIndex null). 이 퀴즈에 없는 문제 id나 같은 문제를 두 번 보내면 400.
+     * 채점 결과(시도 1줄 + 문제별 답 N줄)는 한 트랜잭션으로 저장한다.
+     */
+    public AttemptResult submit(Long quizId, Long userId, Map<Long, Integer> selected) {
+        Quiz quiz = requireQuiz(quizId);
+        documentAccess.requireMember(quiz.getDocumentId(), userId);
+        List<QuizQuestion> questions = questionRepository.findByQuizIdOrderByOrderNo(quizId);
+        Map<Long, QuizQuestion> byId = questions.stream().collect(Collectors.toMap(QuizQuestion::getId, Function.identity()));
+        for (Long questionId : selected.keySet()) {
+            if (!byId.containsKey(questionId)) {
+                throw new InvalidRequestException("이 퀴즈에 없는 문제예요: " + questionId);
+            }
+        }
+
+        List<QuestionResult> results = new ArrayList<>();
+        int score = 0;
+        for (QuizQuestion q : questions) {
+            Integer choice = selected.get(q.getId());
+            boolean correct = choice != null && choice == q.getAnswerIndex();
+            if (correct) score++;
+            results.add(new QuestionResult(q.getId(), q.getOrderNo(), q.getQuestion(), q.getOptions(), choice,
+                    q.getAnswerIndex(), correct, q.getExplanation(), q.getSourcePage()));
+        }
+
+        int finalScore = score;
+        QuizAttempt attempt = tx.execute(status -> {
+            QuizAttempt saved = attemptRepository.save(new QuizAttempt(quiz, userId, finalScore, questions.size()));
+            answerRepository.saveAll(results.stream()
+                    .map(r -> new QuizAnswer(saved, byId.get(r.questionId()), r.selectedIndex(), r.correct()))
+                    .toList());
+            return saved;
+        });
+        return new AttemptResult(attempt.getId(), quizId, quiz.getDocumentId(), score, questions.size(), results);
+    }
+
+    private Quiz requireQuiz(Long quizId) {
+        return quizRepository.findById(quizId).orElseThrow(() -> new NotFoundException("퀴즈를 찾을 수 없어요"));
+    }
+
+    /** 제출 요청의 답 목록 → {문제 id: 고른 보기}. 같은 문제가 두 번 오면 400 */
+    static Map<Long, Integer> toSelectionMap(List<Long> questionIds, List<Integer> selectedIndexes) {
+        Map<Long, Integer> map = new HashMap<>();
+        for (int i = 0; i < questionIds.size(); i++) {
+            if (map.containsKey(questionIds.get(i))) {
+                throw new InvalidRequestException("같은 문제의 답이 두 번 들어 있어요");
+            }
+            map.put(questionIds.get(i), selectedIndexes.get(i));
+        }
+        return map;
+    }
+
+    // ── 생성 내부 ──
 
     /** AI를 최대 2번 부른다. 두 번 다 형식이 틀리면 503 */
     private List<DraftQuestion> generateValid(String material, int count, int pageCount, long documentId) {
