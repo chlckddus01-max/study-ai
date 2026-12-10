@@ -52,7 +52,8 @@ study-ai/
 - 완료 (2026-12-10, ROADMAP Phase 4): 학습 현황. 새 테이블 없이 `StatsQueryRepository`(NamedParameterJdbcTemplate, FILTER/DISTINCT ON)로 집계. `GET /api/groups/{groupId}/stats`(멤버별 전체/최근 7일), `/api/me/wrong-answers`(같은 문제는 최근 오답 하나), `/api/me/weekly`(한국 시간 월요일부터). 프론트는 그룹 "학습 현황" 탭(표 + 내 오답 노트), 메인 "이번 주 학습". 설명은 README "학습 현황"
 - 배포 (2026-12-10): Phase 4 반영 (DB 변경 없음)
 - 완료 (2026-12-10, ROADMAP Phase 5): 포트폴리오 마무리. `/api/hello`·`/api/ai/test` 삭제, 데모 계정은 관리자 아님(`ADMIN_EMAILS`만), 데모 비밀번호는 README에 공개(`studyai-demo-2026`, Render `DEMO_PASSWORD`). 샘플 PDF `docs/samples/`(직접 작성) + `scripts/seed-demo.sh`(업로드·요약·퀴즈, 중복 건너뜀). 단위 테스트 보강(JWT, 채점 `QuizService.grade`, 출처 "(3~5쪽)"), GitHub Actions CI(`.github/workflows/ci.yml`, pgvector·Redis 서비스 컨테이너), README 앞부분 포트폴리오 구성(GIF `docs/images/`, 기술 선택 이유, 구조도, 트러블슈팅)
-- 다음: Phase 5 배포(데모 그룹 기존 문서 → test 그룹 이동, seed-demo 실행) → Phase 6 개선 실험(선택)
+- 배포 (2026-12-10): Phase 5 반영. CI 첫 실행 통과(gh 토큰에 `workflow` 권한 추가 필요했음). 운영 데모 그룹의 기존 문서 4개(id 1,3,4,5)를 group 4(test)로 이동, seed-demo로 샘플 2개(문서 12·13, 퀴즈 3·4) 추가
+- 다음: ROADMAP Phase 6 개선 실험(선택)
 - git 저장소 초기화 완료 (main 브랜치, 2026-12-03 첫 커밋)
 
 ## 로컬 환경 주의사항
