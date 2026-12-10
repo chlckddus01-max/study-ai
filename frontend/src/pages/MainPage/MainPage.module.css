@@ -137,12 +137,54 @@
   color: var(--muted);
 }
 
-/* 4. 학습 현황 자리 */
-.placeholder {
-  padding: 28px;
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-lg);
-  text-align: center;
+
+/* 4. 이번 주 학습: 먹색 선 아래 네 칸 */
+.week {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--border);
+}
+
+.weekItem {
+  padding: 16px 0 18px;
+}
+
+/* 칸 사이 세로 구분선 (첫 칸 제외) */
+.weekItem + .weekItem {
+  padding-left: 20px;
+  border-left: 1px solid var(--border);
+}
+
+.weekItem dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.weekItem dd {
+  margin: 4px 0 0; /* dd 기본 왼쪽 들여쓰기(40px) 없애기 */
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.weekUnit {
+  margin-left: 2px;
   font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.weekEmpty {
+  padding: 16px 0;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.weekHint {
+  margin-top: 8px;
+  font-size: 12px;
   color: var(--muted);
 }

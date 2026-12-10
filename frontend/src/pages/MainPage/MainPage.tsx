@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { fetchContinueStudy, fetchRecentDocuments, fetchRecentQuestions } from '../../api/mainApi'
+import { fetchWeekly } from '../../api/statsApi'
 import StatusBadge from '../../components/StatusBadge/StatusBadge'
-import type { RecentDocument, RecentQuestion } from '../../types/api'
+import type { RecentDocument, RecentQuestion, WeeklySummary } from '../../types/api'
 import { formatMonthDot, formatToday } from '../../utils/date'
 import styles from './MainPage.module.css'
 
@@ -15,19 +16,21 @@ function MainPage() {
   const [questions, setQuestions] = useState<RecentQuestion[]>([])
   // 세 요청이 모두 끝났는지. 끝나기 전에는 "아직 없어요" 문구를 보여 주지 않는다 (잠깐 깜박이지 않게)
   const [isLoaded, setIsLoaded] = useState(false)
+  const [weekly, setWeekly] = useState<WeeklySummary | null>(null)
 
   // useEffect(함수, []): 화면이 처음 나타난 뒤 한 번 실행. 데이터 불러오기에 쓴다.
   // (나중에 TanStack Query를 도입하면 이 부분이 useQuery로 바뀐다)
   useEffect(() => {
     let ignore = false
-    // Promise.all: 세 요청을 동시에 보내고, 셋 다 끝나면 then. 하나라도 실패하면 catch
+    // Promise.all: 네 요청을 동시에 보내고, 넷 다 끝나면 then. 하나라도 실패하면 catch
     // 실패해도 화면은 빈 상태로 보여 준다 (401이면 apiFetch가 이미 로그인 화면으로 보낸다)
-    Promise.all([fetchContinueStudy(), fetchRecentDocuments(), fetchRecentQuestions()])
-      .then(([last, docs, recent]) => {
+    Promise.all([fetchContinueStudy(), fetchRecentDocuments(), fetchRecentQuestions(), fetchWeekly()])
+      .then(([last, docs, recent, week]) => {
         if (ignore) return
         setLastStudy(last)
         setDocuments(docs)
         setQuestions(recent)
+        setWeekly(week)
       })
       .catch(() => {})
       .finally(() => {
@@ -131,8 +134,50 @@ function MainPage() {
         </section>
       </div>
 
-      {/* 4. 학습 현황 자리 */}
-      <section className={styles.placeholder}>학습 현황 · 3순위 단계에서 추가 예정</section>
+      {/* 4. 이번 주 학습 (한국 시간 월요일부터, 내 모든 그룹) */}
+      <section>
+        <h2 className={styles.sectionTitle}>이번 주 학습</h2>
+        {weekly && weekly.attemptCount === 0 && weekly.questionCount === 0 ? (
+          <p className={styles.weekEmpty}>이번 주에는 아직 기록이 없어요. 문서를 열고 질문하거나 퀴즈를 풀어 보세요.</p>
+        ) : (
+          weekly && (
+            <dl className={styles.week}>
+              {/* dl/dt/dd: "이름 - 값" 짝을 나타내는 HTML 목록 */}
+              <div className={styles.weekItem}>
+                <dt>푼 퀴즈</dt>
+                <dd>
+                  {weekly.quizCount}
+                  <span className={styles.weekUnit}>개</span>
+                </dd>
+              </div>
+              <div className={styles.weekItem}>
+                <dt>평균 점수</dt>
+                <dd>
+                  {weekly.averageScore ?? '-'}
+                  {weekly.averageScore !== null && <span className={styles.weekUnit}>점</span>}
+                </dd>
+              </div>
+              <div className={styles.weekItem}>
+                <dt>틀린 문제</dt>
+                <dd>
+                  {weekly.wrongCount}
+                  <span className={styles.weekUnit}>개</span>
+                </dd>
+              </div>
+              <div className={styles.weekItem}>
+                <dt>AI에게 한 질문</dt>
+                <dd>
+                  {weekly.questionCount}
+                  <span className={styles.weekUnit}>개</span>
+                </dd>
+              </div>
+            </dl>
+          )
+        )}
+        {weekly && weekly.wrongCount > 0 && (
+          <p className={styles.weekHint}>틀린 문제는 그룹 화면의 "학습 현황" 탭 오답 노트에서 다시 볼 수 있어요.</p>
+        )}
+      </section>
     </div>
   )
 }
