@@ -22,12 +22,16 @@ function ChatPanel({ documentId, onSourceClick }: ChatPanelProps) {
   // useRef: 화면을 다시 그리지 않고 값을 담아 두는 상자. 여기서는 목록 맨 아래 요소를 가리킨다.
   const bottomRef = useRef<HTMLDivElement>(null)
 
-  // 처음(그리고 문서가 바뀔 때) 이전 대화를 불러온다
+  // 처음(그리고 문서가 바뀔 때) 서버에 저장된 이전 대화를 불러온다
   useEffect(() => {
     let ignore = false
-    fetchChatHistory(documentId).then((history) => {
-      if (!ignore) setMessages(history)
-    })
+    fetchChatHistory(documentId)
+      .then((history) => {
+        if (!ignore) setMessages(history)
+      })
+      .catch(() => {
+        // 기록을 못 불러와도 새 질문은 할 수 있게 빈 대화로 둔다 (403이면 화면 전체가 이미 "접근 권한 없음")
+      })
     return () => {
       ignore = true
     }
@@ -79,6 +83,14 @@ function ChatPanel({ documentId, onSourceClick }: ChatPanelProps) {
   return (
     <section className={styles.chat}>
       <div className={styles.messages}>
+        {/* 아직 대화가 없을 때 안내 */}
+        {messages.length === 0 && (
+          <p className={styles.empty}>
+            이 문서에 대해 궁금한 점을 물어보세요.
+            <br />
+            답변에는 근거가 된 페이지가 함께 표시돼요.
+          </p>
+        )}
         {messages.map((m, index) =>
           m.role === 'user' ? (
             <div key={m.id} className={styles.userBubble}>

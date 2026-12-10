@@ -1,13 +1,8 @@
 // 문서 상세 + 채팅 화면(SCR-002)이 쓰는 함수.
-// 문서 정보·PDF·채팅 답변은 진짜 백엔드 API, 이전 대화는 아직 목업이다 (대화 저장은 다음 단계).
-import { apiFetch, toApiError } from './client'
+// 모두 진짜 백엔드 API다. 대화는 서버에 저장돼서 새로고침해도 남는다 (내 대화만 보인다).
+import { apiFetch, apiJson, toApiError } from './client'
 import { apiUrl } from './config'
-import { mockChatHistory } from '../mocks/chatData'
 import type { ChatMessage, DocumentDetail, DocumentSummary } from '../types/api'
-
-function mockResponse<T>(data: T): Promise<T> {
-  return new Promise((resolve) => setTimeout(() => resolve(data), 200))
-}
 
 // 백엔드 상세 응답 중 이 화면에 필요한 부분 (backend의 DocumentDetailResponse.java)
 // 응답에는 pages(페이지별 텍스트)도 들어 있지만 지금 화면에서는 쓰지 않아서 적지 않았다.
@@ -45,10 +40,27 @@ export async function createSummary(documentId: number): Promise<DocumentSummary
   return res.json()
 }
 
-// 백엔드가 생기면 예: GET /api/documents/:documentId/chat
-// 대화 저장 기능이 아직 없어서, 실제로 올린 문서는 빈 대화로 시작한다 (목업 문서만 예시 대화)
-export function fetchChatHistory(documentId: number): Promise<ChatMessage[]> {
-  return mockResponse(mockChatHistory[documentId] ?? [])
+// 서버가 보내는 대화 한 줄 (backend의 ChatMessageResponse.java)
+type ChatMessageResponse = {
+  id: number
+  role: 'USER' | 'ASSISTANT'
+  content: string
+  sources: number[] | null // 답변에만 있다
+  createdAt: string
+}
+
+// GET /api/documents/:documentId/chat/history — 이 문서에서 내가 나눈 대화 (오래된 순, 최근 50개)
+// 서버 모양(대문자 role, content) → 화면 모양(소문자 role, text)으로 바꿔 준다
+export async function fetchChatHistory(documentId: number): Promise<ChatMessage[]> {
+  const history = await apiJson<ChatMessageResponse[]>(`/api/documents/${documentId}/chat/history`, {
+    fallback: '이전 대화를 불러오지 못했어요.',
+  })
+  return history.map((m) => ({
+    id: m.id,
+    role: m.role === 'USER' ? 'user' : 'assistant',
+    text: m.content,
+    sources: m.sources ?? undefined,
+  }))
 }
 
 // 질문을 보내고 답변을 "한 글자씩" 받는다.
