@@ -2,6 +2,7 @@ package com.studyai.backend.document;
 
 import com.studyai.backend.common.InvalidRequestException;
 import com.studyai.backend.common.NotFoundException;
+import com.studyai.backend.group.GroupAccess;
 import com.studyai.backend.rag.EmbeddingJobQueue;
 import com.studyai.backend.storage.StorageService;
 import lombok.RequiredArgsConstructor;
@@ -37,12 +38,17 @@ public class DocumentService {
     private final PdfTextExtractor extractor;
     private final StorageService storage; // 실제 저장 위치는 구현체가 결정 (지금은 DB)
     private final EmbeddingJobQueue embeddingJobs;
+    private final DocumentAccess documentAccess;
+    private final GroupAccess groupAccess;
 
-    public DocumentResponse upload(MultipartFile file) {
+    /** 그룹에 PDF 업로드. 그룹 멤버만 (아니면 403) */
+    public DocumentResponse upload(Long groupId, Long userId, MultipartFile file) {
+        groupAccess.requireMember(groupId, userId);
         byte[] content = readAndValidate(file);
 
         // ① PROCESSING 상태로 먼저 저장 → id가 생긴다
-        Document doc = documentRepository.save(Document.uploaded(cleanFileName(file.getOriginalFilename())));
+        Document doc = documentRepository.save(
+                Document.uploaded(cleanFileName(file.getOriginalFilename()), userId, groupId));
 
         // ② 원본 파일 저장
         try {
@@ -81,22 +87,23 @@ public class DocumentService {
         return DocumentResponse.from(saved);
     }
 
-    public List<DocumentResponse> findAll() {
-        return documentRepository.findAllByOrderByUploadedAtDescIdDesc().stream()
+    /** 그룹의 문서 목록 (최신순). 그룹 멤버만 */
+    public List<DocumentResponse> findByGroup(Long groupId, Long userId) {
+        groupAccess.requireMember(groupId, userId);
+        return documentRepository.findByGroupIdOrderByUploadedAtDescIdDesc(groupId).stream()
                 .map(DocumentResponse::from)
                 .toList();
     }
 
-    public DocumentDetailResponse findById(Long id) {
-        Document doc = documentRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("문서를 찾을 수 없어요: " + id));
+    /** 문서 상세. 문서가 속한 그룹의 멤버만 */
+    public DocumentDetailResponse findById(Long id, Long userId) {
+        Document doc = documentAccess.requireMember(id, userId);
         return DocumentDetailResponse.from(doc, pageRepository.findByDocumentIdOrderByPageNumber(id));
     }
 
-    /** 저장된 원본 PDF. 문서나 파일이 없으면 404 */
-    public StoredFile findFile(Long id) {
-        Document doc = documentRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("문서를 찾을 수 없어요: " + id));
+    /** 저장된 원본 PDF. 문서나 파일이 없으면 404, 그룹 멤버가 아니면 403 */
+    public StoredFile findFile(Long id, Long userId) {
+        Document doc = documentAccess.requireMember(id, userId);
         byte[] content = storage.load(id)
                 .orElseThrow(() -> new NotFoundException("문서 파일을 찾을 수 없어요: " + id));
         return new StoredFile(doc.getFileName(), content);

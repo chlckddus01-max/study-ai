@@ -1,6 +1,7 @@
 package com.studyai.backend.rag;
 
 import com.studyai.backend.support.TestUsers;
+import com.studyai.backend.user.User;
 import org.springframework.web.context.WebApplicationContext;
 
 import com.studyai.backend.chat.RagChatAi;
@@ -65,10 +66,15 @@ class RagApiTest {
 
     MockMvc mockMvc;
 
-    // 모든 요청에 로그인 토큰을 붙인다
+    User tester;
+    Long groupId;
+
+    // 그룹을 가진 사용자로 로그인: 모든 요청에 그 사용자의 토큰을 붙인다
     @BeforeEach
-    void loginAsTester() {
-        mockMvc = TestUsers.mockMvcWithToken(context, testUsers.newBearer());
+    void loginAsGroupOwner() {
+        tester = testUsers.create("tester");
+        groupId = testUsers.groupOwnedBy(tester);
+        mockMvc = TestUsers.mockMvcWithToken(context, testUsers.bearer(tester));
     }
 
     @Autowired
@@ -148,7 +154,7 @@ class RagApiTest {
         reset(embeddingModel);
         when(embeddingModel.embed(anyList())).thenThrow(new IllegalStateException("API 키 오류"));
 
-        String body = mockMvc.perform(multipart("/api/documents").file(pdfFile("os.pdf", pdf("Process and Thread"))))
+        String body = mockMvc.perform(multipart("/api/groups/{groupId}/documents", groupId).file(pdfFile("os.pdf", pdf("Process and Thread"))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("FAILED"))
                 .andExpect(jsonPath("$.errorMessage").value("질문 준비(임베딩)에 실패했어요. 다시 시도해 주세요"))
@@ -190,7 +196,7 @@ class RagApiTest {
     }
 
     private long upload(String name, String... pageTexts) throws Exception {
-        String body = mockMvc.perform(multipart("/api/documents").file(pdfFile(name, pdf(pageTexts))))
+        String body = mockMvc.perform(multipart("/api/groups/{groupId}/documents", groupId).file(pdfFile(name, pdf(pageTexts))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("DONE"))
                 .andReturn().getResponse().getContentAsString();

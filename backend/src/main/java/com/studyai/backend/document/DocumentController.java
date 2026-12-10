@@ -1,22 +1,19 @@
 package com.studyai.backend.document;
 
+import com.studyai.backend.auth.AuthUser;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestPart;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.nio.charset.StandardCharsets;
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/documents")
@@ -25,23 +22,12 @@ public class DocumentController {
 
     private final DocumentService documentService;
 
-    /** PDF 업로드 (multipart/form-data, 필드 이름 "file"). 추출까지 끝난 뒤 DONE/FAILED 상태로 응답 */
-    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @ResponseStatus(HttpStatus.CREATED)
-    public DocumentResponse upload(@RequestPart("file") MultipartFile file) {
-        return documentService.upload(file);
-    }
+    // 업로드·목록은 그룹 기준으로 옮겼다 → GroupDocumentController (/api/groups/{groupId}/documents)
 
-    /** 문서 목록 (최신순). 지금은 그룹 구분 없이 전체 (모든 문서가 groupId=1) */
-    @GetMapping
-    public List<DocumentResponse> list() {
-        return documentService.findAll();
-    }
-
-    /** 문서 상세 + 페이지별 텍스트 */
+    /** 문서 상세 + 페이지별 텍스트. 문서가 속한 그룹의 멤버만 (아니면 403) */
     @GetMapping("/{id}")
-    public DocumentDetailResponse detail(@PathVariable Long id) {
-        return documentService.findById(id);
+    public DocumentDetailResponse detail(@AuthenticationPrincipal AuthUser user, @PathVariable Long id) {
+        return documentService.findById(id, user.id());
     }
 
     /**
@@ -49,8 +35,8 @@ public class DocumentController {
      * inline: 다운로드 창 대신 브라우저에서 바로 열기. 파일명은 한글이 깨지지 않게 UTF-8로 인코딩
      */
     @GetMapping("/{id}/file")
-    public ResponseEntity<byte[]> file(@PathVariable Long id) {
-        DocumentService.StoredFile file = documentService.findFile(id);
+    public ResponseEntity<byte[]> file(@AuthenticationPrincipal AuthUser user, @PathVariable Long id) {
+        DocumentService.StoredFile file = documentService.findFile(id, user.id());
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)
                 .header(HttpHeaders.CONTENT_DISPOSITION,

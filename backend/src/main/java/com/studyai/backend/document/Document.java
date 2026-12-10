@@ -24,10 +24,6 @@ import java.time.LocalDateTime;
 @NoArgsConstructor(access = AccessLevel.PROTECTED) // JPA가 객체를 만들 때 쓰는 기본 생성자. 직접 쓰지 못하게 protected
 public class Document {
 
-    /** 로그인 붙기 전까지 쓰는 고정 값 */
-    public static final long DEFAULT_USER_ID = 1L;
-    public static final long DEFAULT_GROUP_ID = 1L;
-
     public static final int EXTRACTED_PROGRESS = 10;
 
     public static final String EMBEDDING_FAILED_MESSAGE = "질문 준비(임베딩)에 실패했어요. 다시 시도해 주세요";
@@ -54,19 +50,19 @@ public class Document {
     private LocalDateTime uploadedAt;
 
     @Column(nullable = false)
-    private Long userId;
+    private Long userId;          // 올린 사람 (users.id)
 
     @Column(nullable = false)
-    private Long groupId;
+    private Long groupId;         // 속한 그룹 (study_groups.id). 이 그룹의 멤버만 문서를 볼 수 있다
 
-    public static Document uploaded(String fileName) {
+    public static Document uploaded(String fileName, Long userId, Long groupId) {
         Document doc = new Document();
         doc.fileName = fileName;
         doc.status = DocumentStatus.PROCESSING;
         doc.progress = 0;
         doc.uploadedAt = LocalDateTime.now();
-        doc.userId = DEFAULT_USER_ID;
-        doc.groupId = DEFAULT_GROUP_ID;
+        doc.userId = userId;
+        doc.groupId = groupId;
         return doc;
     }
 

@@ -1,5 +1,7 @@
 package com.studyai.backend.chat;
 
+import com.studyai.backend.document.DocumentAccess;
+
 import static com.studyai.backend.support.TestUsers.loggedIn;
 
 import com.studyai.backend.support.WebMvcSecurityTestConfig;
@@ -34,6 +36,10 @@ class ChatControllerTest {
 
     @MockitoBean
     DocumentChatService chatService;
+
+    // 권한 검사는 DocumentAccessApiTest에서 확인한다. 여기서는 통과시킨다
+    @MockitoBean
+    DocumentAccess documentAccess;
 
     @Test
     void streamsTokensThenDoneWithSources() throws Exception {

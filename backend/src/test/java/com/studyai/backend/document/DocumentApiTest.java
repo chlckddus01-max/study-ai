@@ -1,6 +1,7 @@
 package com.studyai.backend.document;
 
 import com.studyai.backend.support.TestUsers;
+import com.studyai.backend.user.User;
 import org.springframework.web.context.WebApplicationContext;
 
 import com.studyai.backend.storage.DocumentFileRepository;
@@ -51,10 +52,15 @@ class DocumentApiTest {
 
     MockMvc mockMvc;
 
-    // 모든 요청에 로그인 토큰을 붙인다
+    User tester;
+    Long groupId;
+
+    // 그룹을 가진 사용자로 로그인: 모든 요청에 그 사용자의 토큰을 붙인다
     @BeforeEach
-    void loginAsTester() {
-        mockMvc = TestUsers.mockMvcWithToken(context, testUsers.newBearer());
+    void loginAsGroupOwner() {
+        tester = testUsers.create("tester");
+        groupId = testUsers.groupOwnedBy(tester);
+        mockMvc = TestUsers.mockMvcWithToken(context, testUsers.bearer(tester));
     }
 
     @Autowired
@@ -77,13 +83,13 @@ class DocumentApiTest {
         // 1쪽, 3쪽에만 글자. 2쪽은 빈 페이지
         byte[] pdf = pdf("Process and Thread", null, "Context Switching");
 
-        String body = mockMvc.perform(multipart("/api/documents").file(pdfFile("os.pdf", pdf)))
+        String body = mockMvc.perform(multipart("/api/groups/{groupId}/documents", groupId).file(pdfFile("os.pdf", pdf)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.fileName").value("os.pdf"))
                 .andExpect(jsonPath("$.status").value("DONE"))
                 .andExpect(jsonPath("$.pageCount").value(3))
-                .andExpect(jsonPath("$.userId").value(1))
-                .andExpect(jsonPath("$.groupId").value(1))
+                .andExpect(jsonPath("$.userId").value(tester.getId()))
+                .andExpect(jsonPath("$.groupId").value(groupId))
                 .andReturn().getResponse().getContentAsString();
         long id = Long.parseLong(body.replaceAll(".*\"id\":(\\d+).*", "$1"));
 
@@ -100,7 +106,7 @@ class DocumentApiTest {
                 .andExpect(jsonPath("$.pages[1].pageNumber").value(3))
                 .andExpect(jsonPath("$.pages[1].text").value("Context Switching"));
 
-        mockMvc.perform(get("/api/documents"))
+        mockMvc.perform(get("/api/groups/{groupId}/documents", groupId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(id)); // 최신순 → 방금 올린 게 맨 앞
 
@@ -114,7 +120,7 @@ class DocumentApiTest {
 
     @Test
     void pdfWithoutTextIsFailed() throws Exception {
-        mockMvc.perform(multipart("/api/documents").file(pdfFile("scan.pdf", pdf(null, null))))
+        mockMvc.perform(multipart("/api/groups/{groupId}/documents", groupId).file(pdfFile("scan.pdf", pdf(null, null))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("FAILED"))
                 .andExpect(jsonPath("$.errorMessage").value(containsString("글자를 읽지 못했어요")));
@@ -123,25 +129,25 @@ class DocumentApiTest {
     @Test
     void brokenPdfIsFailed() throws Exception {
         byte[] broken = "%PDF-1.7 this is not really a pdf".getBytes();
-        mockMvc.perform(multipart("/api/documents").file(pdfFile("broken.pdf", broken)))
+        mockMvc.perform(multipart("/api/groups/{groupId}/documents", groupId).file(pdfFile("broken.pdf", broken)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("FAILED"))
                 .andExpect(jsonPath("$.errorMessage").value(containsString("PDF를 읽지 못했어요")));
 
         // 실패한 문서도 목록에 남는다
-        mockMvc.perform(get("/api/documents"))
+        mockMvc.perform(get("/api/groups/{groupId}/documents", groupId))
                 .andExpect(jsonPath("$[*].status", hasItem("FAILED")));
     }
 
     @Test
     void nonPdfIsRejected() throws Exception {
-        mockMvc.perform(multipart("/api/documents")
+        mockMvc.perform(multipart("/api/groups/{groupId}/documents", groupId)
                         .file(new MockMultipartFile("file", "notes.txt", "text/plain", "hello".getBytes())))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("PDF 파일만 올릴 수 있어요"));
 
         // 확장자만 .pdf인 가짜 파일
-        mockMvc.perform(multipart("/api/documents").file(pdfFile("fake.pdf", "hello".getBytes())))
+        mockMvc.perform(multipart("/api/groups/{groupId}/documents", groupId).file(pdfFile("fake.pdf", "hello".getBytes())))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("PDF 파일만 올릴 수 있어요"));
     }
@@ -150,7 +156,7 @@ class DocumentApiTest {
     void tooLargeIsRejected() throws Exception {
         byte[] big = new byte[(int) DocumentService.MAX_FILE_SIZE + 1];
         System.arraycopy("%PDF-".getBytes(), 0, big, 0, 5);
-        mockMvc.perform(multipart("/api/documents").file(pdfFile("big.pdf", big)))
+        mockMvc.perform(multipart("/api/groups/{groupId}/documents", groupId).file(pdfFile("big.pdf", big)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("10MB 이하 PDF만 올릴 수 있어요"));
     }
@@ -167,7 +173,7 @@ class DocumentApiTest {
     void macOsDecomposedKoreanFileNameIsNormalized() throws Exception {
         String nfd = java.text.Normalizer.normalize("대중영화.pdf", java.text.Normalizer.Form.NFD); // ㄷ+ㅐ+ㅈ+ㅜ+ㅇ…
         assertThat(nfd).isNotEqualTo("대중영화.pdf");
-        mockMvc.perform(multipart("/api/documents").file(pdfFile(nfd, pdf("Hello"))))
+        mockMvc.perform(multipart("/api/groups/{groupId}/documents", groupId).file(pdfFile(nfd, pdf("Hello"))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.fileName").value("대중영화.pdf"));
     }
@@ -175,7 +181,7 @@ class DocumentApiTest {
     @Test
     void servesOriginalPdfInline() throws Exception {
         byte[] pdf = pdf("Hello");
-        String body = mockMvc.perform(multipart("/api/documents").file(pdfFile("운영체제 1장.pdf", pdf)))
+        String body = mockMvc.perform(multipart("/api/groups/{groupId}/documents", groupId).file(pdfFile("운영체제 1장.pdf", pdf)))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         long id = Long.parseLong(body.replaceAll(".*\"id\":(\\d+).*", "$1"));

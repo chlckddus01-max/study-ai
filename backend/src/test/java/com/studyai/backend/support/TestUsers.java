@@ -2,6 +2,7 @@ package com.studyai.backend.support;
 
 import com.studyai.backend.auth.AuthUser;
 import com.studyai.backend.auth.JwtTokenProvider;
+import com.studyai.backend.group.GroupService;
 import com.studyai.backend.user.User;
 import com.studyai.backend.user.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -32,11 +33,17 @@ public class TestUsers {
 
     private final UserRepository userRepository;
     private final JwtTokenProvider tokenProvider;
+    private final GroupService groupService;
 
     public User create(String nickname) {
         String email = nickname.toLowerCase() + "-" + UUID.randomUUID().toString().substring(0, 8) + "@test.local";
         // 테스트에서는 로그인 API를 거치지 않으므로 해시 대신 아무 값이나 넣는다
         return userRepository.save(User.create(email, "{test}not-a-real-hash", nickname));
+    }
+
+    /** 이 사용자가 OWNER인 새 그룹을 만들고 그룹 id를 돌려준다 */
+    public Long groupOwnedBy(User owner) {
+        return groupService.create(owner.getId(), owner.getNickname() + "의 그룹", null).id();
     }
 
     public User save(User user) {

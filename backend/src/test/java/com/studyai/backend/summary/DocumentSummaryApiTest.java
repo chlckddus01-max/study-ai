@@ -1,6 +1,7 @@
 package com.studyai.backend.summary;
 
 import com.studyai.backend.support.TestUsers;
+import com.studyai.backend.user.User;
 import org.springframework.web.context.WebApplicationContext;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -58,10 +59,15 @@ class DocumentSummaryApiTest {
 
     MockMvc mockMvc;
 
-    // 모든 요청에 로그인 토큰을 붙인다
+    User tester;
+    Long groupId;
+
+    // 그룹을 가진 사용자로 로그인: 모든 요청에 그 사용자의 토큰을 붙인다
     @BeforeEach
-    void loginAsTester() {
-        mockMvc = TestUsers.mockMvcWithToken(context, testUsers.newBearer());
+    void loginAsGroupOwner() {
+        tester = testUsers.create("tester");
+        groupId = testUsers.groupOwnedBy(tester);
+        mockMvc = TestUsers.mockMvcWithToken(context, testUsers.bearer(tester));
     }
 
     @MockitoBean
@@ -174,7 +180,7 @@ class DocumentSummaryApiTest {
     }
 
     private long upload(byte[] pdf) throws Exception {
-        String body = mockMvc.perform(multipart("/api/documents")
+        String body = mockMvc.perform(multipart("/api/groups/{groupId}/documents", groupId)
                         .file(new MockMultipartFile("file", "doc.pdf", "application/pdf", pdf)))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();

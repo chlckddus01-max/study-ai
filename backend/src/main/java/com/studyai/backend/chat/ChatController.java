@@ -1,5 +1,9 @@
 package com.studyai.backend.chat;
 
+import com.studyai.backend.auth.AuthUser;
+import com.studyai.backend.document.DocumentAccess;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -38,10 +42,14 @@ import java.util.List;
 public class ChatController {
 
     private final DocumentChatService chatService;
+    private final DocumentAccess documentAccess;
 
     @PostMapping(value = "/{documentId}/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public Flux<ServerSentEvent<Object>> chat(@PathVariable Long documentId,
+    public Flux<ServerSentEvent<Object>> chat(@AuthenticationPrincipal AuthUser user,
+                                              @PathVariable Long documentId,
                                               @Valid @RequestBody ChatRequest request) {
+        // 스트림을 시작하기 전에 권한을 확인한다 → 멤버가 아니면 SSE가 아니라 일반 403/404 JSON 응답
+        documentAccess.requireMember(documentId, user.id());
         return chatService.chat(documentId, request.question()).map(ChatController::toSse);
     }
 

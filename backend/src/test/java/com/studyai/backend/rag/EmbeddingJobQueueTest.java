@@ -26,7 +26,7 @@ class EmbeddingJobQueueTest {
     private final DocumentIndexer indexer = mock(DocumentIndexer.class);
     private final EmbeddingJobQueue queue = new EmbeddingJobQueue(
             documents, mock(DocumentPageRepository.class), chunks, indexer, false, false);
-    private final Document doc = Document.uploaded("a.pdf");
+    private final Document doc = Document.uploaded("a.pdf", 1L, 1L);
 
     @Test
     void reportsProgressFrom10To99ThenDone() {
