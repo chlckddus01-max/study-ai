@@ -20,6 +20,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -41,6 +46,10 @@ class ChatControllerTest {
     @MockitoBean
     DocumentAccess documentAccess;
 
+    // 기록 저장은 ChatHistoryApiTest에서 DB로 확인한다. 여기서는 "언제 무엇을 저장하라고 부르는지"만 본다
+    @MockitoBean
+    ChatHistoryService historyService;
+
     @Test
     void streamsTokensThenDoneWithSources() throws Exception {
         when(chatService.chat(101L, "안녕?")).thenReturn(Flux.just(
@@ -54,6 +63,9 @@ class ChatControllerTest {
                 "event:token", "data: {\"text\":\"안녕\"}",
                 "event:token", "data: {\"text\":\"하세요\\n반가워요\"}",
                 "event:done", "data: {\"sources\":[3,5]}");
+        // 질문은 바로, 답변은 조각을 이어 붙여 출처와 함께 저장
+        verify(historyService).saveQuestion(101L, 1L, "안녕?");
+        verify(historyService).saveAnswer(101L, 1L, "안녕하세요\n반가워요", List.of(3, 5));
     }
 
     @Test
@@ -66,6 +78,9 @@ class ChatControllerTest {
 
         assertThat(body).containsSubsequence("event:token", "event:error", "data: {\"message\":\"답변 생성 중 오류\"}");
         assertThat(body).doesNotContain("event:done");
+        // 질문은 저장되지만, 실패한 답변은 저장하지 않는다
+        verify(historyService).saveQuestion(101L, 1L, "안녕?");
+        verify(historyService, never()).saveAnswer(anyLong(), anyLong(), anyString(), anyList());
     }
 
     @Test
