@@ -73,6 +73,31 @@ public class DocumentChunkRepository {
         return count == null ? 0 : count;
     }
 
+    /** 조각 원문과 페이지 (퀴즈 재료용) */
+    public record PageText(int pageNumber, String content) {
+    }
+
+    /** 글자 수가 minChars 이상인 조각의 번호(chunk_index)만, 순서대로. 숫자만 읽으므로 조각이 많아도 가볍다 */
+    public List<Integer> findChunkIndexes(long documentId, int minChars) {
+        return jdbc.queryForList("""
+                SELECT chunk_index FROM document_chunks
+                WHERE document_id = ? AND char_length(content) >= ?
+                ORDER BY chunk_index
+                """, Integer.class, documentId, minChars);
+    }
+
+    /** 고른 번호의 조각만 원문까지 읽는다 */
+    public List<PageText> findByChunkIndexes(long documentId, List<Integer> chunkIndexes) {
+        if (chunkIndexes.isEmpty()) return List.of();
+        return jdbc.query("""
+                        SELECT page_number, content FROM document_chunks
+                        WHERE document_id = ? AND chunk_index = ANY (?)
+                        ORDER BY chunk_index
+                        """,
+                (rs, i) -> new PageText(rs.getInt("page_number"), rs.getString("content")),
+                documentId, chunkIndexes.toArray(Integer[]::new));
+    }
+
     /** 페이지 텍스트는 있는데 조각이 없는 문서 (RAG 도입 전에 올라온 문서) */
     public List<Long> findDocumentIdsWithPagesButNoChunks() {
         return jdbc.queryForList("""
