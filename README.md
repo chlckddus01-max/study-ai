@@ -17,14 +17,15 @@ AI 기반 스터디/학습 관리 플랫폼입니다.
 - [x] 무료 배포 준비: 프론트 Vercel, 백엔드 Render(Docker, 512MB), DB Neon (아래 "배포")
 - [x] RAG: 청킹 → 임베딩 → pgvector 저장 → 같은 문서 안에서 검색 → 출처 페이지와 함께 답변
 - [x] 임베딩 백그라운드 처리, 진행률 표시, 실패 시 다시 시도
+- [x] 회원/그룹: 가입·로그인(JWT), 스터디 그룹 만들기, 초대 코드로 참여, 그룹 멤버만 문서 보기·질문 (아래 "인증과 그룹")
 
 ## 기술 스택
 
 | 영역 | 현재 적용 | 추가 예정 |
 | --- | --- | --- |
-| Backend | Java 21, Spring Boot 4.2.0, Gradle(Groovy), Web(MVC), Actuator, Validation, Lombok, DevTools, Spring Data JPA, Spring Data Redis, Spring AI 2.1.0 (OpenAI 스타터, PGvector) | Spring Security(JWT) |
+| Backend | Java 21, Spring Boot 4.2.0, Gradle(Groovy), Web(MVC), Actuator, Validation, Lombok, DevTools, Spring Data JPA, Spring Data Redis, Spring AI 2.1.0 (OpenAI 스타터, PGvector), Spring Security + JWT(jjwt 0.13) | |
 | AI | Gemini API (OpenAI 호환 엔드포인트) — 채팅 `gemini-3.5-flash-lite`, 임베딩 `gemini-embedding-001`(1536차원) | OpenAI로 전환 |
-| Frontend | React 19, TypeScript, Vite 8 | TanStack Query, Zustand, React Router |
+| Frontend | React 19, TypeScript, Vite 8, React Router, Zustand | TanStack Query |
 | Database | PostgreSQL 17 + pgvector, Redis 7 (Docker Compose) | |
 | Infra | Docker Compose (로컬) | AWS(EC2/RDS/S3), GitHub Actions, Terraform, Prometheus/Grafana |
 
@@ -64,6 +65,7 @@ study-ai/
 - Node.js 24 / npm 11
 - Docker Desktop (PostgreSQL, Redis)
 - Gemini API 키 ([Google AI Studio](https://aistudio.google.com/apikey)에서 무료 발급) → `.env`의 `GEMINI_API_KEY`에 입력
+- `.env`에 `JWT_SECRET`(32자 이상, `openssl rand -base64 48`)과 `DEMO_PASSWORD` 입력 (`.env.example` 참고)
 
 ### 백엔드 (포트 8080)
 
@@ -86,7 +88,7 @@ npm install              # 처음 한 번
 npm run dev
 ```
 
-- http://localhost:5173 → "백엔드 응답: hello" 표시 (백엔드가 먼저 떠 있어야 함)
+- http://localhost:5173 → 로그인 화면. 가입하거나 데모 계정(`demo@study-ai.dev` / `.env`의 `DEMO_PASSWORD`)으로 로그인 (백엔드가 먼저 떠 있어야 함)
 
 ### 테스트
 
@@ -120,19 +122,30 @@ BACKEND_URL=http://localhost:8081 npx vite --port 5180 --strictPort
 
 ## API
 
+`/api/auth/**`, `/api/hello`, `/actuator/health` 말고는 모두 `Authorization: Bearer <토큰>` 헤더가 필요하다. 토큰이 없거나 틀리면 401, 권한이 없으면(그룹 멤버가 아님) 403. 에러 응답은 모두 `{"message": "..."}` 형식이다.
+
 | Method | Path | 응답 | 설명 |
 | --- | --- | --- | --- |
 | GET | `/api/hello` | `{"message":"hello"}` | 연동 확인용 |
 | GET | `/actuator/health` | `{"status":"UP", ...}` | 서버 상태 (db, redis 포함) |
+| POST | `/api/auth/signup` | `201 {id, email, nickname}` | 가입 `{email, password, nickname}`. 이메일 형식, 비밀번호 8자 이상 검사(400, `field` 포함). 이미 있는 이메일 409 |
+| POST | `/api/auth/login` | `{accessToken, user}` | 로그인. 토큰 유효 시간 24시간. 실패 401 |
+| GET | `/api/users/me` | `{id, email, nickname}` | 내 정보 |
+| POST | `/api/groups` | `201` 그룹 상세 | 그룹 만들기 `{name, description}`. 만든 사람은 OWNER, 초대 코드(영문+숫자 8자리) 발급 |
+| GET | `/api/groups/me` | `[{id, name, description, myRole, memberCount, documentCount}]` | 내가 속한 그룹 목록 |
+| GET | `/api/groups/{groupId}` | `{..., inviteCode, members: [{userId, nickname, role, joinedAt}]}` | 그룹 상세. 멤버만 |
+| POST | `/api/groups/join` | 그룹 상세 | 초대 코드로 참여 `{inviteCode}`. 이미 멤버여도 성공, 없는 코드 404 |
+| GET | `/api/groups/{groupId}/documents` | 문서 목록 (최신순, `uploaderNickname` 포함) | 그룹 문서 목록. 멤버만. 처리 중인 문서는 `progress`(0~100) |
+| POST | `/api/groups/{groupId}/documents` | `201 {id, fileName, status, pageCount, uploadedAt, userId, groupId, errorMessage, progress, uploaderNickname}` | 그룹에 PDF 업로드 (multipart `file`, PDF만, 10MB 이하 → 400/413). 멤버만. 텍스트 추출까지 하고 바로 응답(PROCESSING, progress 10). 임베딩은 백그라운드 → 끝나면 DONE |
 | GET | `/api/ai/test?q=질문` | `{"question":"...","answer":"..."}` | LLM 연결 확인용 |
-| POST | `/api/documents/{id}/chat` | SSE (`token` 여러 번 → `done {"sources":[3,5]}`, 실패 시 `error {"message"}`) | 문서 채팅 (RAG). 질문 최대 2000자. 근거가 없으면 "문서에서 찾지 못했어요" + `sources: []` |
-| POST | `/api/documents` | `201 {id, fileName, status, pageCount, uploadedAt, userId, groupId, errorMessage, progress}` | PDF 업로드 (multipart `file`, PDF만, 10MB 이하 → 400/413). 텍스트 추출까지 하고 바로 응답(PROCESSING, progress 10). 임베딩은 백그라운드 → 끝나면 DONE |
-| GET | `/api/documents` | 문서 목록 (최신순) | 지금은 그룹 구분 없이 전체. 처리 중인 문서는 `progress`(0~100) |
+| POST | `/api/documents/{id}/chat` | SSE (`token` 여러 번 → `done {"sources":[3,5]}`, 실패 시 `error {"message"}`) | 문서 채팅 (RAG). 질문 최대 2000자. 근거가 없으면 "문서에서 찾지 못했어요" + `sources: []`. 권한은 스트림 시작 전에 검사(멤버가 아니면 일반 403 JSON) |
 | POST | `/api/documents/{id}/embeddings` | 문서 (PROCESSING) | 임베딩 다시 하기 ("다시 시도" 버튼). 처리 중이거나 글자 없는 문서는 400 |
-| POST | `/api/admin/embeddings/backfill` | `{"queued":[16,54]}` | RAG 이전에 올린 문서(조각 없음)를 한꺼번에 임베딩. 배포 후 한 번 실행 |
-| GET | `/api/documents/{id}` | 문서 정보 + `pages: [{pageNumber, text}]` | 상세 + 페이지별 추출 텍스트 |
-| GET | `/api/documents/{id}/file` | 원본 PDF (`application/pdf`, inline) | PDF 뷰어용 |
+| POST | `/api/admin/embeddings/backfill` | `{"queued":[16,54]}` | RAG 이전에 올린 문서(조각 없음)를 한꺼번에 임베딩. **관리자만**(데모 계정, `ADMIN_EMAILS`) |
+| GET | `/api/documents/{id}` | 문서 정보(`groupName` 포함) + `pages: [{pageNumber, text}]` | 상세 + 페이지별 추출 텍스트 |
+| GET | `/api/documents/{id}/file` | 원본 PDF (`application/pdf`, inline) | PDF 뷰어용 (react-pdf가 토큰 헤더를 붙여 받는다) |
 | POST | `/api/documents/{id}/summary` | `{summary: [3~5줄], concepts: [{name, description}], chunkCount, createdAt, cached}` | 문서 요약. 처음엔 AI로 생성 후 저장, 이후엔 저장본 반환(`cached: true`). AI 실패 시 503 |
+
+`/api/documents/{id}/...`는 모두 **그 문서가 속한 그룹의 멤버만** 쓸 수 있다 (아니면 403, 없는 문서는 404).
 
 ## Docker 세팅
 
@@ -181,6 +194,11 @@ docker compose down      # 종료 (-v: 데이터 볼륨까지 삭제)
 | `DATABASE_PASSWORD` | ✅ | Neon 비밀번호 |
 | `GEMINI_API_KEY` | ✅ | Gemini API 키 |
 | `CORS_ALLOWED_ORIGINS` | ✅ | `https://study-ai.vercel.app` — 쉼표로 여러 개, `*` 패턴 가능 (예: 미리보기 배포까지 `https://study-ai-*.vercel.app`) |
+| `JWT_SECRET` | ✅ | 로그인 토큰 서명 비밀키. **32자 이상** 무작위 문자열 (`openssl rand -base64 48`). 없거나 짧으면 서버가 시작하지 않는다. 바꾸면 기존 로그인이 모두 풀린다 |
+| `DEMO_PASSWORD` | | 데모 계정 비밀번호. 없으면 데모 계정을 무작위 비밀번호로 만든다(로그인 불가). 나중에 넣고 재시작하면 반영 |
+| `DEMO_EMAIL` | | 데모 계정 이메일, 기본 `demo@study-ai.dev` |
+| `ADMIN_EMAILS` | | `/api/admin/**`을 쓸 수 있는 이메일 추가 (쉼표로 구분). 데모 계정은 항상 관리자 |
+| `JWT_EXPIRATION` | | 토큰 유효 시간, 기본 `24h` |
 | `SPRING_PROFILES_ACTIVE` | | Dockerfile 기본값 `prod`. 따로 넣지 않아도 됨 |
 | `PORT` | | Render가 자동으로 넣어 준다. 넣지 않기 |
 | `AI_CHAT_MODEL`, `AI_EMBEDDING_MODEL`, `AI_BASE_URL` | | 모델·공급자 바꿀 때만 ("OpenAI로 전환하기") |
@@ -227,6 +245,37 @@ docker compose down      # 종료 (-v: 데이터 볼륨까지 삭제)
 - Render 무료는 15분간 요청이 없으면 잠든다 → 첫 요청이 30초~1분 걸릴 수 있음
 - Neon 무료는 5분간 쓰지 않으면 DB가 잠든다 → 깨어날 때 첫 쿼리가 몇 초 느림 (`connection-timeout: 30s`로 여유)
 - 임베딩 작업 줄은 서버 메모리 안에 있다(스레드 1개) → 서버가 여러 대가 되면 Redis 작업 큐로 옮길 자리. 서버가 재시작되면 PROCESSING 문서를 찾아 다시 넣는다
+
+## 인증과 그룹
+
+### 흐름
+1. 가입 `POST /api/auth/signup` → 비밀번호는 **BCrypt 해시**로만 저장
+2. 로그인 `POST /api/auth/login` → 서버가 **JWT(Access Token, 24시간)** 를 발급
+3. 프론트는 토큰을 Zustand 저장소 + localStorage에 두고, 모든 요청에 `Authorization: Bearer <토큰>`을 붙인다 (`frontend/src/api/client.ts`). SSE 채팅과 PDF 뷰어(react-pdf `httpHeaders`)도 같다
+4. 백엔드는 `JwtAuthenticationFilter`가 토큰을 검증해 "누가 보낸 요청인지"를 정하고, 문서 API는 `DocumentAccess`가 "그 문서가 속한 그룹의 멤버인지" 확인한다
+5. 서버가 401을 주면 프론트가 로그아웃하고 로그인 화면으로 보낸다. 로그인 후에는 원래 가려던 주소로 돌아간다
+
+### 쿠키 대신 Authorization 헤더를 쓴 이유
+- 프론트(Vercel `*.vercel.app`)와 백엔드(Render `*.onrender.com`)가 **서로 다른 사이트**다. 쿠키로 하려면 `SameSite=None; Secure`, CORS `allowCredentials`, CSRF 토큰까지 같이 맞춰야 하고, 브라우저의 서드파티 쿠키 차단에도 걸릴 수 있다
+- 헤더 방식은 CORS에 `Authorization` 헤더만 허용하면 되고, 쿠키를 쓰지 않으니 CSRF 공격 대상도 아니다 (그래서 Spring Security의 CSRF 보호를 끔)
+- 대신 토큰이 localStorage에 있어 XSS에 노출될 수 있다 → 사용자 입력을 HTML로 넣지 않는 React 기본 방식을 지키고, 토큰 유효 시간을 24시간으로 제한
+
+### 그룹과 권한
+- `study_groups`(초대 코드 unique) ↔ `group_members`(OWNER/MEMBER, unique(group_id, user_id)) ↔ `users`
+- 문서는 그룹에 속한다(`documents.group_id`). 문서 상세·원본·채팅·요약·다시 시도는 그 그룹 멤버만 (아니면 403)
+- 초대 코드: 대문자+숫자 8자리(헷갈리는 0/O, 1/I/L 제외), `SecureRandom`
+- 내 그룹 목록의 멤버 수·문서 수는 그룹마다 COUNT를 부르지 않고 `GROUP BY` 한 번씩으로 구한다 (N+1 방지)
+
+### 기존 데이터 이전
+로그인 기능 전에는 모든 문서가 `user_id = 1, group_id = 1`로 저장돼 있었다. 서버가 시작할 때 `DemoDataInitializer`가
+1. 데모 계정(`demo@study-ai.dev`, 비밀번호 `DEMO_PASSWORD`)과 데모 계정의 "데모 그룹"이 없으면 만들고
+2. **존재하지 않는 그룹을 가리키는 문서**를 데모 그룹으로 옮긴다 (값만 바꾸고 지우지 않음)
+
+"id가 1인 문서"가 아니라 "그룹이 없는 문서"를 찾기 때문에 여러 번 실행해도 안전하고, 나중에 생긴 진짜 그룹 1번과 섞이지 않는다.
+
+### 추후 개선
+- **Refresh Token**: 지금은 Access Token(24시간)만 있어 만료되면 다시 로그인해야 한다. 짧은 Access Token + Refresh Token(재발급, 탈취 시 폐기)으로 바꿀 자리
+- 그룹 나가기·멤버 내보내기, 초대 코드 다시 만들기, 비밀번호 변경
 
 ## AI 공급자: 개발은 Gemini(OpenAI 호환), 이후 OpenAI 전환 예정
 
