@@ -281,15 +281,6 @@
   color: var(--muted);
 }
 
-/* 예정 탭 자리 */
-.placeholder {
-  padding: 28px;
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-lg);
-  text-align: center;
-  font-size: 13px;
-  color: var(--muted);
-}
 
 /* 그룹을 열 수 없을 때 (권한 없음 등) */
 .loadError {

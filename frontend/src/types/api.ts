@@ -153,3 +153,57 @@ export type QuestionResult = Omit<QuizQuestion, 'id'> & {
   explanation: string
   sourcePage: number // 근거 페이지
 }
+
+// ── 학습 현황 (backend의 stats 패키지) ──
+
+// 한 기간의 활동량. averageScore: 제출마다 (맞힌 수 / 문제 수 × 100)의 평균 %. 푼 적이 없으면 null
+export type Activity = {
+  quizCount: number // 푼 퀴즈 수 (같은 퀴즈를 여러 번 풀어도 1)
+  attemptCount: number // 제출 횟수
+  averageScore: number | null
+  questionCount: number // AI에게 한 질문 수
+}
+
+// GET /api/groups/:groupId/stats — 멤버별 학습 현황 (이 그룹 문서로 한 활동만)
+export type GroupStats = {
+  groupId: number
+  recentSince: string
+  members: MemberStats[]
+}
+
+export type MemberStats = {
+  userId: number
+  nickname: string
+  role: GroupRole
+  me: boolean // 나인지 (표에서 강조)
+  total: Activity // 전체
+  recent: Activity // 최근 7일
+  lastActivityAt: string | null
+}
+
+// GET /api/me/wrong-answers — 오답 노트 한 줄 (같은 문제는 가장 최근에 틀린 것 하나)
+export type WrongAnswer = {
+  questionId: number
+  quizId: number
+  documentId: number
+  documentName: string
+  groupId: number
+  groupName: string
+  question: string
+  options: string[]
+  selectedIndex: number | null // 내 답 (안 골랐으면 null)
+  answerIndex: number
+  explanation: string
+  sourcePage: number
+  answeredAt: string
+}
+
+// GET /api/me/weekly — 메인 화면 이번 주 요약 (한국 시간 월요일부터)
+export type WeeklySummary = {
+  weekStart: string
+  quizCount: number
+  attemptCount: number
+  averageScore: number | null
+  wrongCount: number
+  questionCount: number
+}

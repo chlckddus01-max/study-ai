@@ -1,0 +1,201 @@
+.titleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* 전체 / 최근 7일 */
+.periods {
+  display: flex;
+  gap: 4px;
+}
+
+.period {
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.period:hover {
+  color: var(--ink);
+}
+
+.periodActive {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.list {
+  list-style: none;
+  padding: 0;
+  border-top: 1px solid var(--ink);
+}
+
+/* 멤버 / 푼 퀴즈 / 평균 점수 / 질문 / 마지막 활동 */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px 80px 60px 80px;
+  align-items: center;
+  gap: 16px;
+  padding: 13px 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.headerRow {
+  padding: 0 8px 8px;
+  border-bottom: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* 나: 옅은 청록 바탕으로 강조 */
+.me {
+  background: var(--accent-soft);
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 500;
+}
+
+.meTag,
+.ownerTag {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.meTag {
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.ownerTag {
+  background: var(--bg-sidebar);
+  color: var(--muted);
+}
+
+.num {
+  text-align: right;
+}
+
+.dim {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.note {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* 오답 노트 */
+.empty {
+  padding: 24px 0;
+  border-top: 1px solid var(--ink);
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.wrongList {
+  list-style: none;
+  padding: 0;
+  margin-top: 12px;
+  border-top: 1px solid var(--ink);
+}
+
+.wrongItem {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.wrongMeta {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.wrongQuestion {
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.myAnswer,
+.rightAnswer {
+  padding: 4px 10px;
+  border-radius: var(--radius);
+}
+
+.myAnswer {
+  background: var(--failed-bg);
+  color: var(--failed-fg);
+}
+
+.rightAnswer {
+  background: var(--done-bg);
+  color: var(--done-fg);
+}
+
+.explanation {
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--ink-2);
+}
+
+.links {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.sourceLink {
+  padding: 3px 10px;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.sourceLink:hover {
+  background: var(--accent-soft);
+}
+
+.retryLink {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.retryLink:hover {
+  color: var(--ink);
+}
