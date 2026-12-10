@@ -37,28 +37,24 @@ export type GroupMember = {
   joinedAt: string
 }
 
-// GET /api/documents/recent
+// GET /api/me/recent-documents — 내 모든 그룹의 최근 문서 (backend의 home/RecentDocument.java)
 export type RecentDocument = {
   id: number
   fileName: string
+  groupId: number
   groupName: string
   uploadedAt: string // ISO 날짜 문자열 (예: "2026-12-02T14:30:00")
   status: DocumentStatus
 }
 
-// GET /api/chat/recent
+// GET /api/me/recent-questions — 내가 최근에 한 질문 (backend의 home/RecentQuestion.java)
+// GET /api/me/continue("이어서 공부하기")도 같은 모양으로 마지막 질문 하나를 준다
 export type RecentQuestion = {
   documentId: number
   documentName: string
-  question: string
-}
-
-// "이어서 공부하기" 블록에 쓸 마지막 학습 정보 (API 미정, 지금은 목업)
-export type LastStudy = {
-  documentId: number
-  documentName: string
   groupName: string
-  lastQuestion: string
+  question: string
+  askedAt: string
 }
 
 // GET /api/groups/:groupId/documents (화면용으로 바꾼 모양. groupApi.ts의 toGroupDocument 참고)

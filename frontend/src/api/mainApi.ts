@@ -1,26 +1,24 @@
-// 메인 화면이 쓰는 데이터 가져오기 함수 (DESIGN.md 5절의 API 목록). 그룹 목록은 groupApi.ts의 fetchMyGroups.
-// 지금은 목업을 돌려주고, 백엔드가 생기면 함수 안쪽만 fetch로 바꾸면 된다.
-// 화면 컴포넌트는 이 함수들만 부르므로, 바꿔도 화면 코드는 그대로다.
-import { mockLastStudy, mockRecentDocuments, mockRecentQuestions } from '../mocks/mainData'
-import type { LastStudy, RecentDocument, RecentQuestion } from '../types/api'
+// 메인 화면(홈)이 쓰는 API 함수. 모두 "로그인한 나" 기준이라 주소가 /api/me/... 이다.
+// 그룹 목록은 groupApi.ts의 fetchMyGroups.
+import { apiFetch, apiJson, toApiError } from './client'
+import type { RecentDocument, RecentQuestion } from '../types/api'
 
-// 목업도 실제 API처럼 Promise(나중에 값이 오는 약속)로 돌려준다.
-// 그래야 fetch로 바꿀 때 함수를 부르는 쪽 코드를 고치지 않아도 된다.
-function mockResponse<T>(data: T): Promise<T> {
-  return new Promise((resolve) => setTimeout(() => resolve(data), 200)) // 200ms 네트워크 지연 흉내
-}
-
-// GET /api/documents/recent
+// GET /api/me/recent-documents — 내가 속한 모든 그룹의 최근 문서 5개 (그룹 이름 포함)
 export function fetchRecentDocuments(): Promise<RecentDocument[]> {
-  return mockResponse(mockRecentDocuments)
+  return apiJson<RecentDocument[]>('/api/me/recent-documents', { fallback: '최근 문서를 불러오지 못했어요.' })
 }
 
-// GET /api/chat/recent
+// GET /api/me/recent-questions — 내가 최근에 한 질문 5개 (문서 이름 포함)
 export function fetchRecentQuestions(): Promise<RecentQuestion[]> {
-  return mockResponse(mockRecentQuestions)
+  return apiJson<RecentQuestion[]>('/api/me/recent-questions', { fallback: '최근 질문을 불러오지 못했어요.' })
 }
 
-// "이어서 공부하기" 블록용 (API 미정)
-export function fetchLastStudy(): Promise<LastStudy> {
-  return mockResponse(mockLastStudy)
+// GET /api/me/continue — "이어서 공부하기": 마지막으로 질문한 문서와 그 질문.
+// 아직 질문한 적이 없으면 서버가 204(No Content, 본문 없음)를 준다 → null로 돌려준다.
+// (본문이 없는데 res.json()을 부르면 에러가 나서 apiJson 대신 직접 확인한다)
+export async function fetchContinueStudy(): Promise<RecentQuestion | null> {
+  const res = await apiFetch('/api/me/continue')
+  if (res.status === 204) return null
+  if (!res.ok) throw await toApiError(res, '마지막 학습 기록을 불러오지 못했어요.')
+  return res.json()
 }
