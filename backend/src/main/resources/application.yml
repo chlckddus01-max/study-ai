@@ -54,6 +54,11 @@ spring:
       mode: always
 
 app:
+  jwt:
+    # 토큰 서명 비밀키. 32자 이상. 기본값이 없어서 빠뜨리면 시작할 때 실패한다 (로컬은 루트 .env, 배포는 Render 환경변수)
+    secret: ${JWT_SECRET}
+    # Access Token 유효 시간. Refresh Token은 아직 없음 (README "추후 개선")
+    expiration: ${JWT_EXPIRATION:24h}
   ai:
     embedding:
       model: ${AI_EMBEDDING_MODEL:gemini-embedding-001}

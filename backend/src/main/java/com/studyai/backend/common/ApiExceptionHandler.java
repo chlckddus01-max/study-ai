@@ -1,6 +1,9 @@
 package com.studyai.backend.common;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -17,6 +20,45 @@ public class ApiExceptionHandler {
     @ExceptionHandler(InvalidRequestException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorResponse invalid(InvalidRequestException e) {
+        return new ErrorResponse(e.getMessage());
+    }
+
+    // @Valid 검사 실패: 첫 번째 필드의 메시지를 보여 준다. field는 화면에서 어느 입력칸 아래에 띄울지 고를 때 쓴다
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public FieldErrorResponse validation(MethodArgumentNotValidException e) {
+        FieldError error = e.getBindingResult().getFieldError();
+        if (error == null) {
+            return new FieldErrorResponse("입력값을 확인해 주세요", null);
+        }
+        return new FieldErrorResponse(error.getDefaultMessage(), error.getField());
+    }
+
+    public record FieldErrorResponse(String message, String field) {
+    }
+
+    // JSON 본문이 없거나 형식이 깨진 경우
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorResponse unreadable(HttpMessageNotReadableException e) {
+        return new ErrorResponse("요청 형식이 맞지 않아요");
+    }
+
+    @ExceptionHandler(UnauthorizedException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public ErrorResponse unauthorized(UnauthorizedException e) {
+        return new ErrorResponse(e.getMessage());
+    }
+
+    @ExceptionHandler(ForbiddenException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public ErrorResponse forbidden(ForbiddenException e) {
+        return new ErrorResponse(e.getMessage());
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse conflict(ConflictException e) {
         return new ErrorResponse(e.getMessage());
     }
 

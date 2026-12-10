@@ -31,6 +31,12 @@ dependencies {
 	// macOS(Apple Silicon)에서 Redis 클라이언트(Netty)의 DNS 경고 로그 제거용. 다른 OS에서는 로드되지 않아 무해함
 	runtimeOnly 'io.netty:netty-resolver-dns-native-macos::osx-aarch_64'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
+	// 비밀번호 BCrypt 해시
+	implementation 'org.springframework.security:spring-security-crypto'
+	// JWT 만들기·검증 (jjwt). jjwt-jackson이 쓰는 Jackson 2는 이미 다른 의존성에 들어 있다
+	implementation 'io.jsonwebtoken:jjwt-api:0.13.0'
+	runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.13.0'
+	runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.13.0'
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 	compileOnly 'org.projectlombok:lombok'
 	developmentOnly 'org.springframework.boot:spring-boot-devtools'
