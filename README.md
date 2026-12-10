@@ -2,64 +2,134 @@
 
 [![CI](https://github.com/chlckddus01-max/study-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/chlckddus01-max/study-ai/actions/workflows/ci.yml)
 
-AI 기반 스터디/학습 관리 플랫폼입니다.
-스터디 그룹이 PDF·강의자료를 올리면 AI가 요약, 출처를 표시하는 질의응답(RAG), 퀴즈 생성을 해주고, 그룹원별 학습 현황을 공유합니다.
+**스터디 그룹이 PDF 강의자료를 올리면, AI가 출처 페이지와 함께 질문에 답하고 요약과 퀴즈를 만들어 주는 학습 플랫폼**입니다.
+그룹원별 퀴즈 점수와 오답을 함께 보며 공부할 수 있습니다.
 
-## 진행 상황
+- 서비스: **https://study-ai-tawny-gamma.vercel.app**
+- 데모 계정: `demo@study-ai.dev` / `studyai-demo-2026` (데모 그룹에 샘플 자료 2개와 요약·퀴즈가 미리 들어 있습니다)
+- 무료 서버라 15분 동안 요청이 없으면 잠듭니다. **첫 접속 때 서버가 깨어나는 데 약 1분** 걸릴 수 있어요.
 
-- [x] 백엔드 기본 세팅 (Spring Boot 4.2.0, Java 21): `GET /api/hello`, Actuator health
-- [x] 프론트엔드 기본 세팅 (Vite + React + TypeScript): 첫 화면에서 `/api/hello` 호출해 메시지 표시
-- [x] 프론트-백 연동: Vite 개발 서버 프록시 사용
-- [x] Docker로 PostgreSQL(pgvector), Redis 실행
-- [x] 백엔드에 JPA, PostgreSQL(pgvector), Redis, Spring AI 2.1.0(OpenAI) 의존성 추가 → `/actuator/health`에서 db·redis UP
-- [x] AI 연결 확인용 `GET /api/ai/test?q=질문` (**개발은 Gemini(OpenAI 호환), 이후 OpenAI 전환 예정**)
-- [x] 문서 채팅 SSE 스트리밍 (`POST /api/documents/{id}/chat`)
-- [x] PDF 업로드 → 페이지별 텍스트 추출 → DB 저장 (원본 PDF도 DB `document_files`에 저장)
-- [x] 문서 요약 (긴 문서는 나눠 요약 후 합치기, 결과 DB 저장) + SCR-002 "요약 보기"
-- [x] 무료 배포 준비: 프론트 Vercel, 백엔드 Render(Docker, 512MB), DB Neon (아래 "배포")
-- [x] RAG: 청킹 → 임베딩 → pgvector 저장 → 같은 문서 안에서 검색 → 출처 페이지와 함께 답변
-- [x] 임베딩 백그라운드 처리, 진행률 표시, 실패 시 다시 시도
-- [x] 회원/그룹: 가입·로그인(JWT), 스터디 그룹 만들기, 초대 코드로 참여, 그룹 멤버만 문서 보기·질문 (아래 "인증과 그룹")
-- [x] 채팅 기록 저장(사용자별, 새로고침해도 유지), 메인 화면 실제 데이터(이어서 공부하기, 최근 문서, 최근 질문)
-- [x] 객관식 퀴즈: AI 생성(응답 검사·1회 재시도), 한 문제씩 풀기, 채점·해설·근거 페이지, 다시 풀기와 최고 점수 (아래 "퀴즈")
-- [x] 학습 현황: 그룹 멤버별 퀴즈·점수·질문 수(전체/최근 7일), 내 오답 노트, 메인 화면 이번 주 요약 (아래 "학습 현황")
+> 데모 그룹의 자료([운영체제 핵심 정리](docs/samples/os-basics.pdf), [데이터베이스 기초](docs/samples/db-basics.pdf))는 저작권 문제가 없도록 직접 작성했습니다.
 
-## 기술 스택
+## 동작 화면
 
-| 영역 | 현재 적용 | 추가 예정 |
+**PDF 업로드 → 질문 → 답변의 출처 페이지로 이동**
+
+![업로드, 질문, 출처 클릭](docs/images/demo-1-chat.gif)
+
+**요약 보기** (긴 문서는 나눠 요약한 뒤 합친다)
+
+![요약](docs/images/demo-2-summary.gif)
+
+**퀴즈 만들기 → 풀기 → 채점·해설 → 그룹 학습 현황과 오답 노트**
+
+![퀴즈와 학습 현황](docs/images/demo-3-quiz.gif)
+
+## 주요 기능
+
+| 기능 | 내용 |
+| --- | --- |
+| 회원·스터디 그룹 | 가입·로그인(JWT), 그룹 만들기, 초대 코드로 참여. 문서·퀴즈·기록은 그룹 멤버만 |
+| 문서 업로드 | PDF(10MB) → 페이지별 텍스트 추출 → 청킹·임베딩은 백그라운드에서, 진행률 표시 |
+| AI 질의응답 (RAG) | 같은 문서에서 비슷한 조각 5개를 찾아 그 내용만 근거로 답변, SSE 스트리밍, 답변 속 "(N쪽)"을 누르면 PDF가 그 쪽으로 이동 |
+| 요약 | 핵심 요약 3~5줄 + 주요 개념. 한 번 만든 요약은 저장해 다시 AI를 부르지 않음 |
+| 퀴즈 | 객관식 자동 생성(AI 응답 검사 후 1회 재시도), 한 문제씩 풀기, 서버 채점, 해설과 근거 페이지, 다시 풀기 |
+| 학습 현황 | 그룹 멤버별 푼 퀴즈·평균 점수·질문 수(전체/최근 7일), 내 오답 노트, 메인 화면 이번 주 요약 |
+
+## 기술 스택과 선택 이유
+
+| 영역 | 사용 | 선택 이유 |
 | --- | --- | --- |
-| Backend | Java 21, Spring Boot 4.2.0, Gradle(Groovy), Web(MVC), Actuator, Validation, Lombok, DevTools, Spring Data JPA, Spring Data Redis, Spring AI 2.1.0 (OpenAI 스타터, PGvector), Spring Security + JWT(jjwt 0.13) | |
-| AI | Gemini API (OpenAI 호환 엔드포인트) — 채팅 `gemini-3.5-flash-lite`, 임베딩 `gemini-embedding-001`(1536차원) | OpenAI로 전환 |
-| Frontend | React 19, TypeScript, Vite 8, React Router, Zustand | TanStack Query |
-| Database | PostgreSQL 17 + pgvector, Redis 7 (Docker Compose) | |
-| Infra | Docker Compose (로컬) | AWS(EC2/RDS/S3), GitHub Actions, Terraform, Prometheus/Grafana |
+| Backend | Java 21, Spring Boot 4.2, Spring Security + JWT, Spring Data JPA, JdbcTemplate | 가장 익숙한 스택으로 인증·권한·트랜잭션을 정석대로 구현. 벡터 검색과 통계 집계처럼 SQL 기능이 필요한 곳만 JdbcTemplate으로 SQL을 직접 쓴다 |
+| AI | Spring AI 2.1 (OpenAI 스타터) + Gemini의 OpenAI 호환 엔드포인트 | 개발 중엔 Gemini 무료 등급으로 비용 없이, 나중엔 **코드 수정 없이 설정만 바꿔** OpenAI로 옮길 수 있게 ([전환 방법](#openai로-전환하기)) |
+| Database | PostgreSQL 17 + pgvector | 관계형 데이터(회원·그룹·퀴즈)와 임베딩 벡터를 **DB 하나에서** 관리. 문서 권한 조건과 벡터 검색을 한 쿼리로 묶을 수 있고, 별도 벡터 DB를 운영하지 않아도 된다 |
+| Frontend | React 19 + TypeScript, Vite, React Router, Zustand, react-pdf | 타입으로 API 응답 모양을 고정해 백엔드와 어긋나는 걸 빌드 때 잡는다. 전역 상태는 로그인·그룹 정도라 가벼운 Zustand |
+| 배포 | Vercel(프론트) · Render(백엔드 Docker, 512MB) · Neon(PostgreSQL, 1GB) | 전부 무료 등급. git push만 하면 자동 배포. 512MB에 맞춰 JVM 메모리를 실측으로 조정 ([아래](#메모리-512mb에-맞추기-jvm-옵션)) |
+| CI | GitHub Actions | push·PR마다 백엔드 테스트(실제 pgvector·Redis 컨테이너)와 프론트 lint·타입 검사·빌드 |
+
+## 구조
+
+```mermaid
+flowchart LR
+    B[브라우저<br/>React + TS] -->|정적 파일| V[Vercel]
+    B -->|"/api 요청 (JWT 헤더)<br/>채팅은 SSE"| R[Render<br/>Spring Boot · Docker 512MB]
+    R -->|JPA · JdbcTemplate| N[(Neon PostgreSQL<br/>+ pgvector)]
+    R -->|채팅 · 임베딩<br/>OpenAI 호환 API| G[Gemini API]
+```
+
+| 백엔드 패키지 | 역할 |
+| --- | --- |
+| `auth`, `user`, `group` | 가입·로그인(JWT), 그룹과 멤버, 권한 검사(`GroupAccess`, `DocumentAccess`) |
+| `document`, `storage` | PDF 업로드·텍스트 추출, 원본 저장(`StorageService` → 지금은 DB) |
+| `rag` | 청킹, 임베딩(백그라운드 큐), pgvector 저장·검색 |
+| `chat`, `summary`, `quiz` | RAG 답변(SSE)과 채팅 기록, 요약(map-reduce), 퀴즈 생성·채점 |
+| `stats`, `home` | 학습 현황·오답 노트 집계, 메인 화면 |
+
+## RAG 흐름
+
+```
+업로드 ─▶ 페이지별 텍스트 추출 ─▶ 정리(제어 문자·슬라이드 머리말 제거, "데 이 터"→"데이터")
+      ─▶ 청킹: 페이지 안에서 800자(최대 1000자), 150자 겹침 (페이지 번호 유지)
+      ─▶ 임베딩: gemini-embedding-001, 768차원, 20개씩 묶어 요청 ─▶ pgvector (document_chunks)
+
+질문 ─▶ 질문 임베딩 ─▶ 같은 문서 안에서 코사인 거리로 상위 5개 (50자 미만 조각은 뒤로)
+    ─▶ "[N쪽] 내용" 형태로 근거만 넣어 답변 요청 (temperature 0.2, 근거에 없으면 "찾지 못했어요")
+    ─▶ SSE로 글자 단위 전송 ─▶ 답변 속 "(N쪽)" 중 실제로 검색된 페이지만 출처로 표시
+```
+
+- **같은 문서 안에서만 검색:** 사용자는 문서 화면에서 질문하므로, 범위를 좁혀야 다른 문서의 비슷한 문장이 끼어들지 않는다. 문서당 조각이 수백 개라 벡터 인덱스 없이 정확히 비교해도 빠르다
+- **768차원:** 3072차원보다 벡터가 4배 작아 Neon 1GB에 더 많이 저장하고, OpenAI `text-embedding-3-small`도 768을 지원해 전환 때 테이블을 바꾸지 않는다
+- **출처 검증:** AI가 자료에 없는 쪽 번호를 지어내도, 검색된 페이지가 아니면 출처에 넣지 않는다 (단위 테스트로 확인)
+- 자세한 설계와 측정은 [docs/rag.md](docs/rag.md)
+
+## 트러블슈팅
+
+| 문제 | 원인 | 해결 |
+| --- | --- | --- |
+| 한글로 질문하고 Enter를 누르면 **질문이 두 번 전송**되고, 두 번째는 마지막 글자만 | 한글은 입력기(IME)가 글자를 조합하는 중이라, 조합을 확정하는 Enter와 전송 Enter가 각각 keydown으로 들어온다 | `e.nativeEvent.isComposing`이 true인 Enter는 무시 (`ChatPanel.tsx`) |
+| 일부 PDF가 업로드 후 **"파일 손상"(FAILED)** | 암호화·특수 글꼴 PDF의 추출 텍스트에 NUL(`\u0000`) 같은 제어 문자가 섞여, PostgreSQL text 컬럼 저장이 실패 (`invalid byte sequence 0x00`) | 저장 전에 줄바꿈·탭을 뺀 제어 문자 제거 (`PdfTextExtractor`). 116쪽 PDF: FAILED → DONE |
+| PDF 뷰어에서 **한글만 비어 보임** | 한글 PDF는 글꼴을 넣지 않고 이름만 적은 경우가 많아, pdf.js가 글자 코드를 유니코드로 바꿀 CMap이 없으면 한글을 못 그린다 | react-pdf 옵션에 `cMapUrl`, `standardFontDataUrl` 지정 (`PdfViewer.tsx`) |
+| Spring AI 임베딩이 Gemini에서 **`usage is not set`** 오류 | Gemini의 OpenAI 호환 응답에는 `usage`가 없는데, Spring AI 2.1의 `OpenAiEmbeddingModel`은 필수로 읽는다 | 자동 구성을 끄고 RestClient로 `/embeddings`를 부르는 `OpenAiCompatibleEmbeddingModel`을 직접 구현. 요청 형식은 OpenAI와 같아 전환 방법은 그대로 |
+| JPA로 **vector 컬럼**을 다룰 수 없음 | Hibernate에는 pgvector의 `vector` 타입과 거리 연산자(`<=>`) 매핑이 없다 | 조각 테이블만 `schema.sql` + `JdbcTemplate` 네이티브 SQL. 벡터는 `"[0.1,...]"` 문자열로 보내 `CAST(? AS vector)` |
+| 큰 PDF 임베딩 중 **429(요청 제한)** 16번, 업로드가 몇 분씩 대기 | Gemini 무료 등급의 분당 요청 제한. 조각마다 요청했고, 업로드 요청이 임베딩 끝까지 기다렸다 | 20개씩 묶어 요청 수 600 → 30회, 429·5xx는 5초부터 2배씩 재시도(`Retry-After` 우선). 임베딩은 백그라운드 큐로 옮기고 진행률 표시 |
+| Render 재배포 후 **PDF 원본이 사라짐**(뷰어 404) | Render 무료 서버는 재시작·재배포 때 디스크가 초기화된다 | 저장을 `StorageService` 인터페이스로 분리하고 DB(`document_files`, bytea)에 저장. 나중에 S3로 옮길 때는 구현체만 추가 |
+| 퀴즈 **정답이 개발자 도구에 보일** 수 있음 | 문제와 정답을 한 번에 내려 브라우저에서 채점하면 응답 JSON에 정답이 들어 있다 | 문제 조회 응답에는 정답 필드 자체를 두지 않고, 채점·점수 저장은 서버에서. 정답·해설은 제출 후에만 (테스트로 확인) |
+| Render(싱가포르)에서 **AI 기능만 500** | Gemini가 요청을 보낸 서버 위치를 보고 거부(`User location is not supported`) | Render를 Oregon, Neon을 같은 지역(us-west-2)으로 옮김 |
+
+## 추후 개선
+
+- **Refresh Token:** 지금은 Access Token(24시간)만 있다. 짧은 Access Token + Refresh Token(재발급·폐기)으로
+- **S3 저장소:** PDF 원본을 DB 대신 S3에 (`StorageService` 구현체 추가)
+- **하이브리드 검색:** 용어·코드 질문에 약한 벡터 검색을 키워드 검색(PostgreSQL 전문 검색, pg_trgm)과 합치기. 검색 정확도 평가셋(질문 + 정답 페이지)으로 개선 폭을 수치로 확인
+- **작업 큐:** 임베딩 큐가 서버 메모리 안에 있어, 서버가 여러 대가 되면 Redis 큐로
+- **캐시:** 학습 현황은 볼 때마다 집계한다. 데이터가 늘면 요약 테이블이나 Redis 캐시
+- 그룹 나가기·멤버 관리, 비밀번호 변경, 오답 노트에서 다시 맞힌 문제 숨기기
+
+---
+
+# 개발 문서
 
 ## 디렉터리 구조
 
 ```
 study-ai/
-├── backend/                         # Spring Boot
-│   ├── build.gradle
+├── backend/                  # Spring Boot (패키지는 위 "구조" 표)
+│   ├── Dockerfile            # Render 배포용 (512MB에 맞춘 JVM 옵션)
+│   └── src/main/resources/   # application.yml, application-prod.yml, schema.sql(document_chunks)
+├── frontend/                 # Vite + React + TS
 │   └── src/
-│       ├── main/java/com/studyai/backend/
-│       │   ├── BackendApplication.java
-│       │   ├── ai/
-│       │   │   ├── AiConfig.java           # ChatClient 빈
-│       │   │   └── AiTestController.java   # GET /api/ai/test?q=
-│       │   └── hello/
-│       │       ├── HelloController.java    # GET /api/hello
-│       │       └── HelloResponse.java      # 응답 DTO (record)
-│       ├── main/resources/application.yml
-│       └── test/java/com/studyai/backend/
-│           ├── BackendApplicationTests.java    # 스프링 컨텍스트가 뜨는지 확인
-│           ├── hello/HelloControllerTest.java  # /api/hello 응답 검증 (MockMvc)
-│           └── ai/AiTestControllerTest.java    # ChatClient를 목으로 바꿔 /api/ai/test 검증
-├── frontend/                        # Vite + React + TS
-│   ├── vite.config.ts               # 개발 서버 포트, /api 프록시 설정
-│   └── src/App.tsx                  # 첫 화면: /api/hello 호출 후 메시지 표시
-├── docker-compose.yml               # postgres(pgvector), redis
-├── .env.example                     # 환경변수 예시 (.env는 git 제외)
-└── CLAUDE.md
+│       ├── api/              # API 호출 함수 (apiFetch가 토큰 헤더를 붙인다)
+│       ├── pages/            # 화면별 폴더 (MainPage, GroupDocumentsPage, DocumentDetailPage, QuizPage, AuthPage)
+│       ├── components/       # 공통 컴포넌트 (Sidebar, Modal 등)
+│       ├── stores/           # Zustand (authStore, groupStore)
+│       ├── styles/tokens.css # 디자인 토큰 (DESIGN.md)
+│       └── types/api.ts      # API 응답 타입
+├── docs/                     # rag.md, 데모 샘플 PDF(samples/), README 이미지(images/)
+├── scripts/seed-demo.sh      # 데모 그룹에 샘플 PDF·요약·퀴즈 넣기
+├── .github/workflows/ci.yml  # CI
+├── docker-compose.yml        # 로컬 postgres(pgvector), redis
+├── render.yaml               # Render Blueprint
+└── .env.example              # 환경변수 예시 (.env는 git 제외)
 ```
 
 ## 로컬 실행
@@ -96,8 +166,8 @@ npm run dev
 ### 테스트
 
 ```bash
-cd backend && ./gradlew test     # 백엔드 테스트 (컨텍스트 로딩 테스트는 Docker의 Postgres·Redis가 떠 있어야 함, LLM은 호출하지 않음)
-cd frontend && npm run build     # 타입 체크(tsc) + 빌드
+cd backend && ./gradlew test     # 백엔드 테스트 (Docker의 Postgres·Redis가 떠 있어야 함, AI는 호출하지 않음)
+cd frontend && npm run lint && npm run build     # lint + 타입 체크(tsc) + 빌드
 ```
 
 ### 포트가 이미 사용 중일 때
@@ -115,11 +185,11 @@ BACKEND_URL=http://localhost:8081 npx vite --port 5180 --strictPort
 ## 프론트-백 연동 방식: Vite 프록시
 
 ```
-브라우저 → localhost:5173/api/hello → (Vite 개발 서버가 대신 전달) → localhost:8080/api/hello
+브라우저 → localhost:5173/api/... → (Vite 개발 서버가 대신 전달) → localhost:8080/api/...
 ```
 
 - 브라우저는 페이지와 같은 출처(5173)로만 요청하므로 **CORS 설정이 필요 없음**
-- 프론트 코드에서는 `fetch('/api/hello')`처럼 상대 경로만 사용
+- 프론트 코드에서는 `apiUrl('/api/...')`(`src/api/config.ts`)로만 주소를 만든다. 로컬에서는 상대 경로, 배포에서는 `VITE_API_BASE_URL`이 앞에 붙는다
 - 설정 위치: `frontend/vite.config.ts`의 `server.proxy` (`BACKEND_URL` 환경변수로 대상 변경 가능, 기본 `http://localhost:8080`)
 - 운영 환경에서는 Nginx 같은 리버스 프록시로 `/api`를 백엔드로 넘기면 같은 구조가 됨
 
@@ -291,10 +361,6 @@ docker compose down      # 종료 (-v: 데이터 볼륨까지 삭제)
 - 답변 저장은 DB를 기다리는 작업이라 스트림 스레드를 막지 않게 `Schedulers.boundedElastic()`에서 하고, 저장이 끝난 뒤 `done`을 보낸다
 - 메인 화면 쿼리는 엔티티 대신 `SELECT new ...`로 화면에 필요한 값만 받는다. "내가 멤버인 그룹" 서브쿼리로 다른 그룹 문서를 거른다
 
-### 추후 개선
-- **Refresh Token**: 지금은 Access Token(24시간)만 있어 만료되면 다시 로그인해야 한다. 짧은 Access Token + Refresh Token(재발급, 탈취 시 폐기)으로 바꿀 자리
-- 그룹 나가기·멤버 내보내기, 초대 코드 다시 만들기, 비밀번호 변경
-
 ## 퀴즈
 
 ### 생성 흐름
@@ -343,7 +409,7 @@ docker compose down      # 종료 (-v: 데이터 볼륨까지 삭제)
 
 > 무료 등급은 분당·일일 요청 수 제한이 있고, 입력 데이터가 Google 서비스 개선에 쓰일 수 있습니다. 민감한 문서는 올리지 마세요.
 
-## RAG
+## RAG 구현 메모
 
 PDF를 페이지 안에서 800자 단위로 나눠 임베딩(gemini-embedding-001, 768차원)하고 pgvector에 저장한다. 질문하면 같은 문서 안에서 비슷한 조각 5개를 찾아 그 내용만 근거로 답하고, 근거 페이지를 출처로 표시한다. 임베딩은 백그라운드에서 처리하고 진행률을 보여 준다.
 
