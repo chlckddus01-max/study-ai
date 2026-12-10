@@ -6,6 +6,7 @@ import { fetchGroup, fetchGroupDocuments, retryDocument, uploadDocument } from '
 import StatusBadge from '../../components/StatusBadge/StatusBadge'
 import type { GroupDetail, GroupDocument } from '../../types/api'
 import { formatMonthDot } from '../../utils/date'
+import GroupQuizList from './GroupQuizList'
 import styles from './GroupDocumentsPage.module.css'
 
 // 탭 종류. 이 세 문자열 중 하나만 허용하는 유니온 타입 (DocumentStatus와 같은 방식)
@@ -15,7 +16,7 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024 // 10MB (백엔드와 같은 제한. 미�
 
 const TABS: { id: Tab; label: string; ready: boolean }[] = [
   { id: 'documents', label: '문서', ready: true },
-  { id: 'quiz', label: '퀴즈', ready: false },
+  { id: 'quiz', label: '퀴즈', ready: true },
   { id: 'progress', label: '학습 현황', ready: false },
 ]
 
@@ -241,10 +242,10 @@ function GroupDocumentsPage() {
             {documents.length === 0 && <p className={styles.empty}>아직 올린 문서가 없어요.</p>}
           </section>
         </>
+      ) : activeTab === 'quiz' ? (
+        <GroupQuizList groupId={id} />
       ) : (
-        <section className={styles.placeholder}>
-          {activeTab === 'quiz' ? '퀴즈' : '학습 현황'} · 다음 단계에서 추가 예정
-        </section>
+        <section className={styles.placeholder}>학습 현황 · 다음 단계에서 추가 예정</section>
       )}
     </div>
   )
