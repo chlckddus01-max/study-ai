@@ -46,7 +46,8 @@ study-ai/
 - 완료 (2026-12-10, ROADMAP Phase 1): 회원/그룹. `users`·`study_groups`·`group_members` 테이블, 가입·로그인(BCrypt, JWT), `JwtAuthenticationFilter`(401/403 JSON), 그룹 만들기·초대 코드 참여·내 그룹 목록, 문서 API는 그룹 멤버만(`DocumentAccess`/`GroupAccess`), 문서 목록·업로드는 `/api/groups/{groupId}/documents`. `/api/admin/**`은 관리자(데모 계정 + `ADMIN_EMAILS`). 시작 시 `DemoDataInitializer`가 데모 계정·"데모 그룹"을 만들고 그룹 없는 문서를 옮긴다. 프론트는 로그인·가입 화면, `authStore`/`groupStore`(Zustand), `apiFetch`(토큰 헤더, 401이면 로그아웃), `ProtectedRoute`, 새 그룹·초대 코드 창. 설명은 README "인증과 그룹"
 - 배포 (2026-12-10): Phase 1 반영. Vercel은 Root Directory를 `frontend`로 지정해야 git push 자동 배포가 된다 (이전 7일간 git 배포 실패 원인)
 - 완료 (2026-12-10, ROADMAP Phase 2): `chat_messages` 채팅 기록(사용자별, done까지 온 답변만 저장) + `GET /api/documents/{id}/chat/history`, 메인 화면 `/api/me/recent-documents`·`recent-questions`·`continue`(없으면 204). 프론트 목업(`mocks/`)은 모두 삭제
-- 다음: Phase 2 배포 → Phase 3 퀴즈
+- 배포 (2026-12-10): Phase 2 반영, 운영 DB에 `chat_messages` 생성
+- 다음: ROADMAP Phase 3 퀴즈
 - git 저장소 초기화 완료 (main 브랜치, 2026-12-03 첫 커밋)
 
 ## 로컬 환경 주의사항
