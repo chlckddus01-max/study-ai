@@ -1,5 +1,10 @@
 package com.studyai.backend.chat;
 
+import static com.studyai.backend.support.TestUsers.loggedIn;
+
+import com.studyai.backend.support.WebMvcSecurityTestConfig;
+import org.springframework.context.annotation.Import;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -21,6 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** 서비스를 목으로 바꿔 SSE 이벤트 형식만 검증한다. (검색·LLM 없음) */
 @WebMvcTest(ChatController.class)
+@Import(WebMvcSecurityTestConfig.class)
 class ChatControllerTest {
 
     @Autowired
@@ -58,18 +64,18 @@ class ChatControllerTest {
 
     @Test
     void blankOrTooLongQuestionIsBadRequest() throws Exception {
-        mockMvc.perform(post("/api/documents/101/chat")
+        mockMvc.perform(post("/api/documents/101/chat").with(loggedIn(1))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"question\":\" \"}"))
                 .andExpect(status().isBadRequest());
-        mockMvc.perform(post("/api/documents/101/chat")
+        mockMvc.perform(post("/api/documents/101/chat").with(loggedIn(1))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"question\":\"" + "가".repeat(2001) + "\"}"))
                 .andExpect(status().isBadRequest());
     }
 
     private String performChat(String json) throws Exception {
-        MvcResult started = mockMvc.perform(post("/api/documents/101/chat")
+        MvcResult started = mockMvc.perform(post("/api/documents/101/chat").with(loggedIn(1))
                         .contentType(MediaType.APPLICATION_JSON)
                         .accept(MediaType.TEXT_EVENT_STREAM)
                         .content(json))

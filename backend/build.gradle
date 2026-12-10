@@ -31,8 +31,8 @@ dependencies {
 	// macOS(Apple Silicon)에서 Redis 클라이언트(Netty)의 DNS 경고 로그 제거용. 다른 OS에서는 로드되지 않아 무해함
 	runtimeOnly 'io.netty:netty-resolver-dns-native-macos::osx-aarch_64'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
-	// 비밀번호 BCrypt 해시
-	implementation 'org.springframework.security:spring-security-crypto'
+	// 인증(JWT 필터)·권한 검사. BCrypt 비밀번호 해시도 여기에 들어 있다
+	implementation 'org.springframework.boot:spring-boot-starter-security'
 	// JWT 만들기·검증 (jjwt). jjwt-jackson이 쓰는 Jackson 2는 이미 다른 의존성에 들어 있다
 	implementation 'io.jsonwebtoken:jjwt-api:0.13.0'
 	runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.13.0'
@@ -44,6 +44,7 @@ dependencies {
 	testImplementation 'org.springframework.boot:spring-boot-starter-actuator-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-validation-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
 	testCompileOnly 'org.projectlombok:lombok'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 	testAnnotationProcessor 'org.projectlombok:lombok'

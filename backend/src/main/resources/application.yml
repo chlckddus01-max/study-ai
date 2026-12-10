@@ -2,6 +2,11 @@ spring:
   application:
     name: backend
 
+  # 로그인은 JWT로 직접 처리하므로, Spring Security가 임시 비밀번호로 만드는 기본 사용자는 끈다
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+
   # 프로젝트 루트의 .env를 프로퍼티 파일로 읽는다. (없으면 무시)
   # 실행 위치가 backend/(gradlew bootRun)이든 루트(IntelliJ)이든 찾을 수 있게 두 경로를 모두 지정.
   # .env 값보다 OS 환경변수가 우선한다.
@@ -59,6 +64,11 @@ app:
     secret: ${JWT_SECRET}
     # Access Token 유효 시간. Refresh Token은 아직 없음 (README "추후 개선")
     expiration: ${JWT_EXPIRATION:24h}
+  demo:
+    # 데모 계정. 기존 문서(로그인 기능 전에 올린 것)는 이 계정의 기본 그룹으로 옮긴다. 이 계정은 관리자이기도 하다
+    email: ${DEMO_EMAIL:demo@study-ai.dev}
+  # 관리자(/api/admin/**) 이메일을 더 추가할 때 (쉼표로 구분). 데모 계정은 항상 관리자
+  admin-emails: ${ADMIN_EMAILS:}
   ai:
     embedding:
       model: ${AI_EMBEDDING_MODEL:gemini-embedding-001}

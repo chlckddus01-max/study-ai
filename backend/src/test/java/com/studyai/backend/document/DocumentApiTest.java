@@ -1,5 +1,8 @@
 package com.studyai.backend.document;
 
+import com.studyai.backend.support.TestUsers;
+import org.springframework.web.context.WebApplicationContext;
+
 import com.studyai.backend.storage.DocumentFileRepository;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -41,7 +44,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class DocumentApiTest {
 
     @Autowired
+    WebApplicationContext context;
+
+    @Autowired
+    TestUsers testUsers;
+
     MockMvc mockMvc;
+
+    // 모든 요청에 로그인 토큰을 붙인다
+    @BeforeEach
+    void loginAsTester() {
+        mockMvc = TestUsers.mockMvcWithToken(context, testUsers.newBearer());
+    }
 
     @Autowired
     DocumentPageRepository pageRepository;

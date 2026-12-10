@@ -1,5 +1,8 @@
 package com.studyai.backend.rag;
 
+import com.studyai.backend.support.TestUsers;
+import org.springframework.web.context.WebApplicationContext;
+
 import com.studyai.backend.chat.RagChatAi;
 import com.studyai.backend.rag.DocumentChunkRepository.ScoredChunk;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -48,13 +51,25 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 업로드 → 청킹·임베딩 → pgvector 저장 → 질문 → 검색 → 출처까지, 실제 PostgreSQL(Docker)로 검증한다.
  * AI 두 곳(임베딩 모델, 답변 LLM)만 가짜로 바꾼다. 임베딩은 "같은 단어가 많을수록 비슷한" 가짜 벡터(FakeEmbeddings).
  */
-@SpringBootTest(properties = {"GEMINI_API_KEY=test-dummy-key", "app.rag.embedding-max-retries=0"})
+@SpringBootTest(properties = {"GEMINI_API_KEY=test-dummy-key", "app.rag.embedding-max-retries=0",
+        "app.admin-emails=rag-admin@test.local"})
 @AutoConfigureMockMvc
 @Transactional
 class RagApiTest {
 
     @Autowired
+    WebApplicationContext context;
+
+    @Autowired
+    TestUsers testUsers;
+
     MockMvc mockMvc;
+
+    // 모든 요청에 로그인 토큰을 붙인다
+    @BeforeEach
+    void loginAsTester() {
+        mockMvc = TestUsers.mockMvcWithToken(context, testUsers.newBearer());
+    }
 
     @Autowired
     DocumentChunkRepository chunkRepository;
@@ -159,7 +174,10 @@ class RagApiTest {
         assertThat(chat(id, "프로세스란?")).contains("event:error", "질문 준비(임베딩)가 안 됐어요");
         verify(chatAi, never()).answer(anyString(), any());
 
-        mockMvc.perform(post("/api/admin/embeddings/backfill"))
+        // backfill은 관리자만
+        String admin = testUsers.bearer(testUsers.save(
+                com.studyai.backend.user.User.create("rag-admin@test.local", "{test}x", "관리자")));
+        mockMvc.perform(post("/api/admin/embeddings/backfill").header(org.springframework.http.HttpHeaders.AUTHORIZATION, admin))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.queued[?(@ == " + id + ")]").exists());
         assertThat(chunkRepository.countByDocumentId(id)).isEqualTo(1);
