@@ -45,7 +45,7 @@ public class SecurityConfig {
                         // SSE(비동기 응답)가 이어서 보내는 단계와 에러 페이지는 처음 요청에서 이미 검사를 통과했다
                         .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll() // CORS 사전 요청
-                        .requestMatchers("/api/auth/**", "/api/hello", "/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers("/api/auth/**", "/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e

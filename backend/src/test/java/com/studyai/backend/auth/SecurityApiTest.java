@@ -30,9 +30,14 @@ class SecurityApiTest {
     @Autowired
     JwtTokenProvider tokenProvider;
 
+    @Autowired
+    com.studyai.backend.user.UserRepository userRepository;
+
+    @org.springframework.beans.factory.annotation.Value("${app.demo.email}")
+    String demoEmail;
+
     @Test
     void publicPathsNeedNoToken() throws Exception {
-        mockMvc.perform(get("/api/hello")).andExpect(status().isOk());
         mockMvc.perform(get("/actuator/health")).andExpect(status().isOk());
         // 인증 경로는 열려 있다 (본문이 비어서 400이지 401이 아님)
         mockMvc.perform(post("/api/auth/login")).andExpect(status().isBadRequest());
@@ -72,5 +77,14 @@ class SecurityApiTest {
         String bossToken = "Bearer " + tokenProvider.createToken(testUsers.save(boss));
         mockMvc.perform(post("/api/admin/embeddings/backfill").header(HttpHeaders.AUTHORIZATION, bossToken))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void demoAccountIsNotAdmin() throws Exception {
+        // 데모 계정은 README에 비밀번호를 공개하므로 관리자가 아니다
+        User demo = userRepository.findByEmail(demoEmail)
+                .orElseGet(() -> testUsers.save(User.create(demoEmail, "{test}x", "데모")));
+        mockMvc.perform(post("/api/admin/embeddings/backfill").header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenProvider.createToken(demo)))
+                .andExpect(status().isForbidden());
     }
 }

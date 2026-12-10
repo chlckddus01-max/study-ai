@@ -23,8 +23,9 @@ class CorsConfigTest {
 
     @Test
     void allowedOriginGetsCorsHeaders() throws Exception {
-        mockMvc.perform(get("/api/hello").header("Origin", "https://study-ai.vercel.app"))
-                .andExpect(status().isOk())
+        // 토큰이 없어 401이지만, 허용한 주소라 CORS 헤더는 붙는다 (브라우저가 401 응답을 읽을 수 있게)
+        mockMvc.perform(get("/api/users/me").header("Origin", "https://study-ai.vercel.app"))
+                .andExpect(status().isUnauthorized())
                 .andExpect(header().string("Access-Control-Allow-Origin", "https://study-ai.vercel.app"));
     }
 
@@ -40,7 +41,7 @@ class CorsConfigTest {
 
     @Test
     void otherOriginIsRejected() throws Exception {
-        mockMvc.perform(get("/api/hello").header("Origin", "https://evil.example.com"))
+        mockMvc.perform(get("/api/users/me").header("Origin", "https://evil.example.com"))
                 .andExpect(status().isForbidden());
     }
 }

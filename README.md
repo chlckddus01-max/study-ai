@@ -77,9 +77,7 @@ cd backend
 ./gradlew bootRun        # 또는 IntelliJ에서 BackendApplication 실행
 ```
 
-- http://localhost:8080/api/hello → `{"message":"hello"}`
 - http://localhost:8080/actuator/health → `{"status":"UP", ...}`, `components.db`, `components.redis`가 `UP`
-- http://localhost:8080/api/ai/test?q=안녕 → `{"question":"안녕","answer":"..."}`
 
 > 설정값(DB 계정·포트, API 키)은 루트 `.env`에서 읽습니다(`application.yml`의 `spring.config.import`). 같은 이름의 OS 환경변수가 있으면 그 값이 우선합니다.
 
@@ -125,11 +123,10 @@ BACKEND_URL=http://localhost:8081 npx vite --port 5180 --strictPort
 
 ## API
 
-`/api/auth/**`, `/api/hello`, `/actuator/health` 말고는 모두 `Authorization: Bearer <토큰>` 헤더가 필요하다. 토큰이 없거나 틀리면 401, 권한이 없으면(그룹 멤버가 아님) 403. 에러 응답은 모두 `{"message": "..."}` 형식이다.
+`/api/auth/**`, `/actuator/health` 말고는 모두 `Authorization: Bearer <토큰>` 헤더가 필요하다. 토큰이 없거나 틀리면 401, 권한이 없으면(그룹 멤버가 아님) 403. 에러 응답은 모두 `{"message": "..."}` 형식이다.
 
 | Method | Path | 응답 | 설명 |
 | --- | --- | --- | --- |
-| GET | `/api/hello` | `{"message":"hello"}` | 연동 확인용 |
 | GET | `/actuator/health` | `{"status":"UP", ...}` | 서버 상태 (db, redis 포함) |
 | POST | `/api/auth/signup` | `201 {id, email, nickname}` | 가입 `{email, password, nickname}`. 이메일 형식, 비밀번호 8자 이상 검사(400, `field` 포함). 이미 있는 이메일 409 |
 | POST | `/api/auth/login` | `{accessToken, user}` | 로그인. 토큰 유효 시간 24시간. 실패 401 |
@@ -140,7 +137,6 @@ BACKEND_URL=http://localhost:8081 npx vite --port 5180 --strictPort
 | POST | `/api/groups/join` | 그룹 상세 | 초대 코드로 참여 `{inviteCode}`. 이미 멤버여도 성공, 없는 코드 404 |
 | GET | `/api/groups/{groupId}/documents` | 문서 목록 (최신순, `uploaderNickname` 포함) | 그룹 문서 목록. 멤버만. 처리 중인 문서는 `progress`(0~100) |
 | POST | `/api/groups/{groupId}/documents` | `201 {id, fileName, status, pageCount, uploadedAt, userId, groupId, errorMessage, progress, uploaderNickname}` | 그룹에 PDF 업로드 (multipart `file`, PDF만, 10MB 이하 → 400/413). 멤버만. 텍스트 추출까지 하고 바로 응답(PROCESSING, progress 10). 임베딩은 백그라운드 → 끝나면 DONE |
-| GET | `/api/ai/test?q=질문` | `{"question":"...","answer":"..."}` | LLM 연결 확인용 |
 | POST | `/api/documents/{id}/chat` | SSE (`token` 여러 번 → `done {"sources":[3,5]}`, 실패 시 `error {"message"}`) | 문서 채팅 (RAG). 질문 최대 2000자. 근거가 없으면 "문서에서 찾지 못했어요" + `sources: []`. 권한은 스트림 시작 전에 검사(멤버가 아니면 일반 403 JSON) |
 | GET | `/api/documents/{id}/chat/history` | `[{id, role: USER\|ASSISTANT, content, sources, createdAt}]` | 이 문서에서 **내** 대화 (오래된 순, 최근 50개). 같은 그룹의 다른 멤버 대화는 보이지 않는다 |
 | GET | `/api/me/recent-documents` | `[{id, fileName, groupId, groupName, uploadedAt, status}]` | 내가 속한 모든 그룹의 최근 문서 5개 |
@@ -155,7 +151,7 @@ BACKEND_URL=http://localhost:8081 npx vite --port 5180 --strictPort
 | GET | `/api/me/wrong-answers?groupId=` | `[{questionId, quizId, documentId, documentName, groupName, question, options, selectedIndex, answerIndex, explanation, sourcePage, answeredAt}]` | 내 오답 노트 (최근순 50개, 같은 문제는 가장 최근에 틀린 것 하나). `groupId`는 선택 |
 | GET | `/api/me/weekly` | `{weekStart, quizCount, attemptCount, averageScore, wrongCount, questionCount}` | 메인 화면 이번 주 요약 (한국 시간 월요일 0시부터) |
 | POST | `/api/documents/{id}/embeddings` | 문서 (PROCESSING) | 임베딩 다시 하기 ("다시 시도" 버튼). 처리 중이거나 글자 없는 문서는 400 |
-| POST | `/api/admin/embeddings/backfill` | `{"queued":[16,54]}` | RAG 이전에 올린 문서(조각 없음)를 한꺼번에 임베딩. **관리자만**(데모 계정, `ADMIN_EMAILS`) |
+| POST | `/api/admin/embeddings/backfill` | `{"queued":[16,54]}` | RAG 이전에 올린 문서(조각 없음)를 한꺼번에 임베딩. **관리자만**(`ADMIN_EMAILS`) |
 | GET | `/api/documents/{id}` | 문서 정보(`groupName` 포함) + `pages: [{pageNumber, text}]` | 상세 + 페이지별 추출 텍스트 |
 | GET | `/api/documents/{id}/file` | 원본 PDF (`application/pdf`, inline) | PDF 뷰어용 (react-pdf가 토큰 헤더를 붙여 받는다) |
 | POST | `/api/documents/{id}/summary` | `{summary: [3~5줄], concepts: [{name, description}], chunkCount, createdAt, cached}` | 문서 요약. 처음엔 AI로 생성 후 저장, 이후엔 저장본 반환(`cached: true`). AI 실패 시 503 |
@@ -212,7 +208,7 @@ docker compose down      # 종료 (-v: 데이터 볼륨까지 삭제)
 | `JWT_SECRET` | ✅ | 로그인 토큰 서명 비밀키. **32자 이상** 무작위 문자열 (`openssl rand -base64 48`). 없거나 짧으면 서버가 시작하지 않는다. 바꾸면 기존 로그인이 모두 풀린다 |
 | `DEMO_PASSWORD` | | 데모 계정 비밀번호. 없으면 데모 계정을 무작위 비밀번호로 만든다(로그인 불가). 나중에 넣고 재시작하면 반영 |
 | `DEMO_EMAIL` | | 데모 계정 이메일, 기본 `demo@study-ai.dev` |
-| `ADMIN_EMAILS` | | `/api/admin/**`을 쓸 수 있는 이메일 추가 (쉼표로 구분). 데모 계정은 항상 관리자 |
+| `ADMIN_EMAILS` | | `/api/admin/**`을 쓸 수 있는 이메일 (쉼표로 구분). 데모 계정은 비밀번호를 공개하므로 관리자가 아니다 |
 | `JWT_EXPIRATION` | | 토큰 유효 시간, 기본 `24h` |
 | `SPRING_PROFILES_ACTIVE` | | Dockerfile 기본값 `prod`. 따로 넣지 않아도 됨 |
 | `PORT` | | Render가 자동으로 넣어 준다. 넣지 않기 |
@@ -387,4 +383,4 @@ app:
 2. 위처럼 `base-url`, `api-key`, 모델 이름 변경 (yml을 고치지 않고 `AI_BASE_URL`, `AI_CHAT_MODEL`, `AI_EMBEDDING_MODEL` 환경변수로만 바꿔도 됨. 이때는 `api-key`에 OpenAI 키를 넣어야 함)
 3. **기존 벡터 데이터 재임베딩**: 차원은 같아도 모델이 다르면 벡터 공간이 달라서 기존 벡터와 비교할 수 없습니다. `TRUNCATE document_chunks;` 후 `POST /api/admin/embeddings/backfill`로 다시 임베딩합니다.
 4. 차원을 바꾸려면 `app.ai.embedding.dimensions`, `schema.sql`의 `vector(768)`, `EmbeddingClient.DIMENSIONS`를 함께 바꾸고 `DROP TABLE document_chunks;` 후 재시작 → backfill.
-5. 확인: `GET /api/ai/test?q=안녕`
+5. 확인: 문서 화면에서 질문해 답변이 오는지 본다

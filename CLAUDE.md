@@ -27,11 +27,10 @@ study-ai/
 ```
 
 ## 로컬 실행
-- Backend: IntelliJ에서 BackendApplication 실행 (또는 `cd backend && ./gradlew bootRun`), 확인: http://localhost:8080/api/hello, /actuator/health
+- Backend: IntelliJ에서 BackendApplication 실행 (또는 `cd backend && ./gradlew bootRun`), 확인: http://localhost:8080/actuator/health
 - Frontend: `cd frontend && npm run dev` → http://localhost:5173 (Vite proxy로 `/api` → 8080)
 - DB/Redis: `docker compose up -d` (Postgres는 5433, Redis는 6379). Docker CLI 경로는 `~/.docker/bin`
 - 설정값은 루트 `.env`에서 읽는다(`spring.config.import`). AI 키는 `GEMINI_API_KEY`(`.env` 또는 OS 환경변수)
-- AI 연결 확인: `GET /api/ai/test?q=질문`
 
 ## 현재 진행 상황 (2026-12-10 기준)
 - 완료: backend 기본 세팅 (Boot 4.2.0, Java 21 / Web, Actuator, Validation, Lombok, DevTools만), `GET /api/hello` + MockMvc 테스트
@@ -43,7 +42,7 @@ study-ai/
 - 완료: 무료 배포 준비 (프론트 Vercel / 백엔드 Render Docker 512MB / DB Neon). `application-prod.yml`(값은 전부 환경변수), `backend/Dockerfile`(JVM 메모리 옵션 실측 튜닝), CORS(`CORS_ALLOWED_ORIGINS`), 프론트 `VITE_API_BASE_URL`(`src/api/config.ts`의 `apiUrl()`로만 API 주소를 만든다), `frontend/vercel.json`(SPA 라우팅). 환경변수 목록은 README "배포"
 - 배포 완료 (2026-12-03): 프론트 https://study-ai-tawny-gamma.vercel.app (Vercel 팀 petitel), 백엔드 https://study-ai-backend-nul0.onrender.com (Render Oregon, Blueprint `render.yaml`), DB Neon `study-ai-us` (aws-us-west-2). Gemini가 싱가포르 서버 요청을 거부해 미국 지역 사용
 - 완료 (2026-12-09): RAG. 청킹(페이지 안 800/최대 1000자, 150자 겹침) → 임베딩(20개씩 묶음, 429면 재시도) → `document_chunks`(schema.sql, JdbcTemplate) → 같은 문서 안에서 상위 5개 검색(벡터 인덱스 없음) → 근거로만 답변(temperature 0.2), `sources`는 답변 속 "(N쪽)" 인용. 임베딩 전 `PageTextCleaner`(슬라이드 머리말 제거, "데 이 터"→"데이터"), 검색 후 50자 미만 조각은 뒤로(`preferSubstantialChunks`). 임베딩은 백그라운드(`EmbeddingJobQueue`, 스레드 1개) + `documents.progress`, 화면은 처리 중이면 2초 폴링. 기존 문서는 `POST /api/admin/embeddings/backfill`. 설명은 docs/rag.md
-- 완료 (2026-12-10, ROADMAP Phase 1): 회원/그룹. `users`·`study_groups`·`group_members` 테이블, 가입·로그인(BCrypt, JWT), `JwtAuthenticationFilter`(401/403 JSON), 그룹 만들기·초대 코드 참여·내 그룹 목록, 문서 API는 그룹 멤버만(`DocumentAccess`/`GroupAccess`), 문서 목록·업로드는 `/api/groups/{groupId}/documents`. `/api/admin/**`은 관리자(데모 계정 + `ADMIN_EMAILS`). 시작 시 `DemoDataInitializer`가 데모 계정·"데모 그룹"을 만들고 그룹 없는 문서를 옮긴다. 프론트는 로그인·가입 화면, `authStore`/`groupStore`(Zustand), `apiFetch`(토큰 헤더, 401이면 로그아웃), `ProtectedRoute`, 새 그룹·초대 코드 창. 설명은 README "인증과 그룹"
+- 완료 (2026-12-10, ROADMAP Phase 1): 회원/그룹. `users`·`study_groups`·`group_members` 테이블, 가입·로그인(BCrypt, JWT), `JwtAuthenticationFilter`(401/403 JSON), 그룹 만들기·초대 코드 참여·내 그룹 목록, 문서 API는 그룹 멤버만(`DocumentAccess`/`GroupAccess`), 문서 목록·업로드는 `/api/groups/{groupId}/documents`. `/api/admin/**`은 관리자(`ADMIN_EMAILS`만, 데모 계정 제외). 시작 시 `DemoDataInitializer`가 데모 계정·"데모 그룹"을 만들고 그룹 없는 문서를 옮긴다. 프론트는 로그인·가입 화면, `authStore`/`groupStore`(Zustand), `apiFetch`(토큰 헤더, 401이면 로그아웃), `ProtectedRoute`, 새 그룹·초대 코드 창. 설명은 README "인증과 그룹"
 - 배포 (2026-12-10): Phase 1 반영. Vercel은 Root Directory를 `frontend`로 지정해야 git push 자동 배포가 된다 (이전 7일간 git 배포 실패 원인)
 - 완료 (2026-12-10, ROADMAP Phase 2): `chat_messages` 채팅 기록(사용자별, done까지 온 답변만 저장) + `GET /api/documents/{id}/chat/history`, 메인 화면 `/api/me/recent-documents`·`recent-questions`·`continue`(없으면 204). 프론트 목업(`mocks/`)은 모두 삭제
 - 배포 (2026-12-10): Phase 2 반영, 운영 DB에 `chat_messages` 생성

@@ -25,3 +25,7 @@ services:
         sync: false
       - key: JWT_SECRET        # 토큰 서명 비밀키 (32자 이상 무작위 문자열)
         sync: false
+      - key: DEMO_PASSWORD     # 데모 계정 비밀번호 (README에 공개하는 값)
+        sync: false
+      - key: ADMIN_EMAILS      # /api/admin/** 을 쓸 수 있는 이메일 (쉼표로 구분)
+        sync: false
