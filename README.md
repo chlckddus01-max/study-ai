@@ -1,5 +1,7 @@
 # study-ai
 
+[![CI](https://github.com/chlckddus01-max/study-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/chlckddus01-max/study-ai/actions/workflows/ci.yml)
+
 AI 기반 스터디/학습 관리 플랫폼입니다.
 스터디 그룹이 PDF·강의자료를 올리면 AI가 요약, 출처를 표시하는 질의응답(RAG), 퀴즈 생성을 해주고, 그룹원별 학습 현황을 공유합니다.
 
