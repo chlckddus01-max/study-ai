@@ -91,6 +91,8 @@ app:
     top-k: ${RAG_TOP_K:5}
     # 이보다 짧은 조각(슬라이드 제목 등)은 검색 결과에서 뒤로 보낸다
     min-chunk-chars: ${RAG_MIN_CHUNK_CHARS:50}
+    # 벡터 검색 + 키워드 검색(BM25) 순위를 합친다. 효과는 docs/eval/README.md
+    hybrid-search: ${RAG_HYBRID_SEARCH:true}
     embedding-batch-size: ${RAG_EMBEDDING_BATCH_SIZE:20}
     # 429·5xx 재시도: 대기 시간은 2배씩, 최대 60초
     embedding-max-retries: ${RAG_EMBEDDING_MAX_RETRIES:5}

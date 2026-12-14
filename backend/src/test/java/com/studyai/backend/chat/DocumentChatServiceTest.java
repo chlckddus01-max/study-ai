@@ -49,46 +49,4 @@ class DocumentChatServiceTest {
         String message = RagChatAi.buildUserMessage(" 스레드란? ", List.of(new ScoredChunk(3, "Thread {x}", 0.9)));
         assertThat(message).isEqualTo("<자료>\n[3쪽]\nThread {x}\n\n</자료>\n\n질문: 스레드란?");
     }
-
-    @Test
-    void shortTitleChunksGiveWayToChunksWithContent() {
-        String body = "데이터를 수집하고 정제한 뒤 패턴을 탐색하고 모델링하여 결과를 해석한다. ".repeat(2);
-        // 제목 조각들이 가장 비슷한 내용 조각(0.80)보다는 덜 비슷하다 → 내용 조각에 자리를 내준다
-        List<ScoredChunk> candidates = List.of(
-                new ScoredChunk(13, body, 0.80),
-                new ScoredChunk(12, "02 데이터의특징과데이터분석과정", 0.79),
-                new ScoredChunk(9, "데이터분석의발전과정", 0.78),
-                new ScoredChunk(14, body, 0.70),
-                new ScoredChunk(15, body, 0.69));
-
-        assertThat(DocumentChatService.preferSubstantialChunks(candidates, 3, 50))
-                .extracting(ScoredChunk::pageNumber).containsExactly(13, 14, 15);
-    }
-
-    @Test
-    void shortChunksStillFillWhenNotEnoughContent() {
-        List<ScoredChunk> candidates = List.of(
-                new ScoredChunk(1, "목차", 0.9),
-                new ScoredChunk(2, "x".repeat(60), 0.8),
-                new ScoredChunk(3, "표지", 0.7));
-
-        // 내용 있는 조각은 1개뿐 → 나머지는 짧은 조각으로 채우고, 비슷한 순서로 정렬
-        assertThat(DocumentChatService.preferSubstantialChunks(candidates, 3, 50))
-                .extracting(ScoredChunk::pageNumber).containsExactly(1, 2, 3);
-    }
-
-    @Test
-    void shortChunkStaysWhenItIsTheBestMatch() {
-        // "데이터 분석의 4단계는?" → 제목 슬라이드가 어떤 내용 조각보다도 더 비슷하면 남긴다
-        String body = "x".repeat(60);
-        List<ScoredChunk> candidates = List.of(
-                new ScoredChunk(6, "데이터분석의 4 단 계\n설명적 분석", 0.85),
-                new ScoredChunk(13, body, 0.81),
-                new ScoredChunk(12, "02 데이터의특징과데이터분석과정", 0.80), // 내용 조각보다 덜 비슷 → 밀림
-                new ScoredChunk(16, body, 0.77),
-                new ScoredChunk(5, body, 0.74));
-
-        assertThat(DocumentChatService.preferSubstantialChunks(candidates, 3, 50))
-                .extracting(ScoredChunk::pageNumber).containsExactly(6, 13, 16);
-    }
 }

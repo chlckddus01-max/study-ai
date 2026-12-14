@@ -5,7 +5,7 @@
 ```
 업로드  PDF 저장 → 페이지별 텍스트 추출 → 응답(PROCESSING)
         └ 백그라운드: 텍스트 정리 → 청킹 → 임베딩(20개씩) → document_chunks 저장 → DONE
-질문    질문 임베딩 → 같은 문서에서 비슷한 조각 5개 → 근거로만 답하도록 프롬프트 → SSE 스트리밍
+질문    질문 임베딩 → 같은 문서에서 비슷한 조각 5개(벡터 + 키워드 순위 합치기) → 근거로만 답하도록 프롬프트 → SSE 스트리밍
         └ 답변의 "(N쪽)" 인용 → sources → 출처 칩을 누르면 PDF가 그 페이지로 이동
 ```
 
@@ -17,6 +17,8 @@
 | `rag/OpenAiCompatibleEmbeddingModel` | `POST {base-url}/embeddings` 호출 |
 | `rag/DocumentChunkRepository` | `document_chunks` 저장·검색 (`<=>` 코사인 거리) |
 | `rag/EmbeddingJobQueue` | 백그라운드 임베딩, 진행률 기록 |
+| `rag/KeywordScorer` | 키워드 점수(BM25, 한글은 두 글자씩) |
+| `rag/ChunkRanker` | 벡터·키워드 순위 합치기(RRF), 짧은 조각 뒤로 |
 | `chat/DocumentChatService` | 검색, 출처 계산 |
 | `chat/RagChatAi` | 프롬프트 |
 
@@ -29,6 +31,8 @@
 긴 페이지는 문단 → 줄 → 문장 → 공백 순으로 경계를 찾아 800자에 가장 가까운 곳에서 자른다. 경계에 걸친 내용을 놓치지 않도록 150자(한두 문장)를 겹친다.
 
 6쪽짜리 레포트는 15조각(평균 753자)이 됐다.
+
+검색 정확도 측정과 청킹 크기 비교, 하이브리드 검색 결과는 [docs/eval/README.md](eval/README.md)에 있다.
 
 ## 같은 문서 안에서만 검색하는 이유
 

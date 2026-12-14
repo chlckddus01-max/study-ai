@@ -66,6 +66,7 @@ tasks.named('test') {
 // 검색 정확도 평가 (docs/eval/README.md). 실제 임베딩 API를 부르므로 따로 실행한다.
 //   ./gradlew evalRetrieval                                   운영 설정(800자 / 겹침 150)만
 //   ./gradlew evalRetrieval -Pconfigs=500/0,800/150,1200/150  청킹 설정 비교 (목표 글자 수/겹침)
+//   ./gradlew evalRetrieval -Psearch=vector,hybrid            검색 방식 비교 (벡터만 / 벡터 + 키워드)
 tasks.register('evalRetrieval', Test) {
 	description = '검색 정확도 평가 (Hit@k, MRR)'
 	group = 'verification'
@@ -75,6 +76,7 @@ tasks.register('evalRetrieval', Test) {
 		includeTags 'eval'
 	}
 	systemProperty 'eval.configs', providers.gradleProperty('configs').getOrElse('800/150')
+	systemProperty 'eval.search', providers.gradleProperty('search').getOrElse('vector')
 	testLogging {
 		showStandardStreams = true
 	}

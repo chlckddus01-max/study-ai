@@ -1,7 +1,7 @@
 package com.studyai.backend.rag.eval;
 
-import com.studyai.backend.chat.DocumentChatService;
 import com.studyai.backend.document.PdfTextExtractor;
+import com.studyai.backend.rag.ChunkRanker;
 import com.studyai.backend.rag.DocumentChunkRepository.ScoredChunk;
 import com.studyai.backend.rag.EmbeddingClient;
 import com.studyai.backend.rag.OpenAiCompatibleEmbeddingModel;
@@ -25,7 +25,8 @@ import java.util.stream.Collectors;
 
 /**
  * 검색 정확도 평가. 평가셋(src/test/resources/eval/retrieval-questions.json)의 질문마다
- * 운영과 같은 방식(텍스트 정리 → 청킹 → 임베딩 → 같은 문서 안 코사인 유사도 → 짧은 조각 뒤로)으로 상위 5개 조각을 뽑고,
+ * 운영과 같은 방식(텍스트 정리 → 청킹 → 임베딩 → 같은 문서 안 코사인 유사도 → [키워드 순위와 합치기] → 짧은 조각 뒤로)으로
+ * 상위 5개 조각을 뽑고,
  * 정답 페이지가 몇 번째에 나오는지 잰다.
  *
  * <p>실제 임베딩 API를 부르므로 평소 테스트(./gradlew test)에서는 빠지고 {@code ./gradlew evalRetrieval}로만 실행한다.
@@ -40,7 +41,6 @@ class RetrievalEvaluation {
 
     static final int TOP_K = 5;               // app.rag.top-k
     static final int MIN_CHUNK_CHARS = 50;    // app.rag.min-chunk-chars
-    static final int CANDIDATE_FACTOR = 3;    // DocumentChatService.CANDIDATE_FACTOR
 
     record EvalSet(String description, List<Doc> documents, List<Question> questions) {
     }
@@ -75,6 +75,9 @@ class RetrievalEvaluation {
         EvalSet set = JsonMapper.builder().build().readValue(QUESTIONS.toFile(), EvalSet.class);
         List<ChunkConfig> configs = Arrays.stream(System.getProperty("eval.configs", "800/150").split(","))
                 .map(ChunkConfig::parse).toList();
+        // vector = 벡터 검색만, hybrid = 벡터 + 키워드(BM25)
+        List<String> modes = Arrays.stream(System.getProperty("eval.search", "vector").split(","))
+                .map(String::trim).toList();
         EmbeddingCache embeddings = new EmbeddingCache(embeddingClient(), CACHE, env("AI_EMBEDDING_MODEL", "gemini-embedding-001") + "/768");
 
         // 1) PDF → 페이지 텍스트 → 운영과 같은 정리
@@ -108,31 +111,36 @@ class RetrievalEvaluation {
                 index.put(e.getKey(), indexed);
             }
 
-            // 4) 질문마다 검색 → 정답 페이지의 순위
-            Metrics metrics = new Metrics();
-            List<String> misses = new ArrayList<>();
-            for (int i = 0; i < set.questions().size(); i++) {
-                Question q = set.questions().get(i);
-                List<ScoredChunk> found = vectorSearch(index.get(q.doc()), questionVectors.get(i));
-                int rank = firstCorrectRank(found, q.pages());
-                metrics.add(List.of("전체", "문서: " + q.doc(), "질문 유형: " + q.type()), rank);
-                if (rank != 1) {
-                    misses.add("| %s | %s | %s | %s |".formatted(q.doc(), q.question(), q.pages(),
-                            found.stream().map(c -> String.valueOf(c.pageNumber())).collect(Collectors.joining(", "))));
-                }
-            }
-
             String chunkInfo = index.entrySet().stream()
                     .map(e -> e.getKey() + " " + e.getValue().size() + "개(평균 "
                             + (int) e.getValue().stream().mapToInt(c -> c.text().length()).average().orElse(0) + "자)")
                     .collect(Collectors.joining(", "));
-            report.append("## ").append(config.label()).append("\n\n조각: ").append(chunkInfo).append("\n\n")
-                    .append(metrics.table()).append("\n");
-            if (!misses.isEmpty()) {
-                report.append("1위가 정답이 아닌 질문\n\n| 문서 | 질문 | 정답 | 검색된 쪽(순서대로) |\n|---|---|---|---|\n")
-                        .append(String.join("\n", misses)).append("\n\n");
+
+            for (String mode : modes) {
+                // 4) 질문마다 검색 → 정답 페이지의 순위
+                boolean hybrid = mode.equals("hybrid");
+                Metrics metrics = new Metrics();
+                List<String> misses = new ArrayList<>();
+                for (int i = 0; i < set.questions().size(); i++) {
+                    Question q = set.questions().get(i);
+                    List<ScoredChunk> found = search(index.get(q.doc()), q.question(), questionVectors.get(i), hybrid);
+                    int rank = firstCorrectRank(found, q.pages());
+                    metrics.add(List.of("전체", "문서: " + q.doc(), "질문 유형: " + q.type()), rank);
+                    if (rank != 1) {
+                        misses.add("| %s | %s | %s | %s |".formatted(q.doc(), q.question(), q.pages(),
+                                found.stream().map(c -> String.valueOf(c.pageNumber())).collect(Collectors.joining(", "))));
+                    }
+                }
+
+                String label = config.label() + ", " + (hybrid ? "하이브리드" : "벡터");
+                report.append("## ").append(label).append("\n\n조각: ").append(chunkInfo).append("\n\n")
+                        .append(metrics.table()).append("\n");
+                if (!misses.isEmpty()) {
+                    report.append("1위가 정답이 아닌 질문\n\n| 문서 | 질문 | 정답 | 검색된 쪽(순서대로) |\n|---|---|---|---|\n")
+                            .append(String.join("\n", misses)).append("\n\n");
+                }
+                summaryRows.add(metrics.summaryRow(label));
             }
-            summaryRows.add(metrics.summaryRow(config.label()));
         }
 
         report.append("## 요약 (전체)\n\n").append(Metrics.SUMMARY_HEADER).append(String.join("\n", summaryRows))
@@ -144,14 +152,13 @@ class RetrievalEvaluation {
         System.out.println("보고서: " + REPORT.toAbsolutePath());
     }
 
-    /** DocumentChatService.retrieve와 같은 순서: 코사인 유사도 상위 topK*3개 → 짧은 조각 뒤로 → topK개 */
-    static List<ScoredChunk> vectorSearch(List<IndexedChunk> chunks, float[] query) {
-        List<ScoredChunk> candidates = chunks.stream()
+    /** DocumentChatService.retrieve와 같은 순서: 코사인 유사도로 정렬 → ChunkRanker(하이브리드면 키워드 순위와 합치기, 짧은 조각 뒤로) */
+    static List<ScoredChunk> search(List<IndexedChunk> chunks, String question, float[] query, boolean hybrid) {
+        List<ScoredChunk> byVector = chunks.stream()
                 .map(c -> new ScoredChunk(c.page(), c.text(), cosine(query, c.vector())))
                 .sorted(Comparator.comparingDouble(ScoredChunk::similarity).reversed())
-                .limit((long) TOP_K * CANDIDATE_FACTOR)
                 .toList();
-        return DocumentChatService.preferSubstantialChunks(candidates, TOP_K, MIN_CHUNK_CHARS);
+        return ChunkRanker.rank(question, byVector, hybrid, TOP_K, MIN_CHUNK_CHARS);
     }
 
     /** 정답 페이지가 처음 나온 순위(1부터). 없으면 0 */
