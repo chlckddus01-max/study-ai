@@ -57,7 +57,28 @@ dependencyManagement {
 }
 
 tasks.named('test') {
-	useJUnitPlatform()
+	// @Tag("eval")은 실제 AI API를 부르는 평가라 평소 테스트·CI에서는 뺀다
+	useJUnitPlatform {
+		excludeTags 'eval'
+	}
+}
+
+// 검색 정확도 평가 (docs/eval/README.md). 실제 임베딩 API를 부르므로 따로 실행한다.
+//   ./gradlew evalRetrieval                                   운영 설정(800자 / 겹침 150)만
+//   ./gradlew evalRetrieval -Pconfigs=500/0,800/150,1200/150  청킹 설정 비교 (목표 글자 수/겹침)
+tasks.register('evalRetrieval', Test) {
+	description = '검색 정확도 평가 (Hit@k, MRR)'
+	group = 'verification'
+	testClassesDirs = sourceSets.test.output.classesDirs
+	classpath = sourceSets.test.runtimeClasspath
+	useJUnitPlatform {
+		includeTags 'eval'
+	}
+	systemProperty 'eval.configs', providers.gradleProperty('configs').getOrElse('800/150')
+	testLogging {
+		showStandardStreams = true
+	}
+	outputs.upToDateWhen { false }   // 결과를 매번 새로 계산
 }
 
 // bootJar(실행 가능한 jar)만 만든다. 기본으로 같이 생기는 -plain.jar를 끄면 Dockerfile에서 jar 하나만 집으면 된다

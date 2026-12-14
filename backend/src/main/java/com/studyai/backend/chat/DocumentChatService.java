@@ -116,7 +116,7 @@ public class DocumentChatService {
      * 슬라이드 제목처럼 짧은 조각이 상위를 차지해 내용 있는 조각이 밀리지 않게 한다.
      * 짧은 조각은 가장 비슷한 내용 조각보다 더 비슷할 때만 앞에 두고, 자리가 남으면 마지막에 채운다.
      */
-    static List<ScoredChunk> preferSubstantialChunks(List<ScoredChunk> candidates, int topK, int minChars) {
+    public static List<ScoredChunk> preferSubstantialChunks(List<ScoredChunk> candidates, int topK, int minChars) {
         double bestSubstantial = candidates.stream()
                 .filter(c -> isSubstantial(c, minChars))
                 .mapToDouble(ScoredChunk::similarity)
