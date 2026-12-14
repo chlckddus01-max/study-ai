@@ -1,7 +1,9 @@
 package com.studyai.backend.summary;
 
+import com.studyai.backend.ai.AiCost;
 import com.studyai.backend.document.Document;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -54,11 +56,21 @@ public class DocumentSummary {
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
-    public DocumentSummary(Document document, List<String> summaryLines, List<KeyConcept> concepts, int chunkCount) {
+    @Embedded
+    private AiCost cost;                 // 만드는 데 든 AI 호출·토큰·시간 (기록 도입 전 요약은 null)
+
+    // 저장된 요약을 AI 없이 돌려준 횟수. 이 횟수 × cost.aiCalls 만큼 AI 호출을 아낀 것.
+    // 기존 행이 있는 테이블에 NOT NULL 컬럼을 추가하려면 DEFAULT가 있어야 해서 columnDefinition으로 지정
+    @Column(nullable = false, columnDefinition = "integer not null default 0")
+    private int reuseCount;
+
+    public DocumentSummary(Document document, List<String> summaryLines, List<KeyConcept> concepts, int chunkCount,
+                           AiCost cost) {
         this.document = document;
         this.summaryLines = summaryLines;
         this.concepts = concepts;
         this.chunkCount = chunkCount;
+        this.cost = cost;
         this.createdAt = LocalDateTime.now();
     }
 }

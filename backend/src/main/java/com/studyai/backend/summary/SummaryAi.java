@@ -1,7 +1,10 @@
 package com.studyai.backend.summary;
 
+import com.studyai.backend.ai.AiUsage;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.client.ResponseEntity;
+import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -42,11 +45,14 @@ public class SummaryAi {
                 + "이 부분의 핵심 내용과 등장하는 중요한 개념을 bullet(- ) 5~10개로 요약해라.\n"
                 + "나중에 다른 부분 요약들과 합쳐 전체 요약을 만들 재료이므로, 중요한 용어·정의·수치는 빠뜨리지 마라.\n\n"
                 + "---\n" + text;
-        return chatClient.prompt()
+        // content() 대신 chatResponse(): 글과 함께 토큰 사용량(metadata)도 받아 AiUsage에 기록한다
+        ChatResponse response = chatClient.prompt()
                 .system(SYSTEM)
                 .user(prompt)
                 .call()
-                .content();
+                .chatResponse();
+        AiUsage.record(response);
+        return response == null || response.getResult() == null ? null : response.getResult().getOutput().getText();
     }
 
     /**
@@ -62,10 +68,13 @@ public class SummaryAi {
                 + "- summary: 문서 전체의 핵심을 담은 문장 3~5개 (한 문장씩, 번호나 기호 없이)\n"
                 + "- concepts: 이 문서에서 꼭 알아야 할 주요 개념 3~8개. name은 개념 이름, description은 한 문장 설명\n\n"
                 + "---\n" + material;
-        return chatClient.prompt()
+        // responseEntity(): 응답 JSON → SummaryResult 객체로 바꾼 것(entity)과 원래 응답(토큰 사용량 포함)을 함께 준다
+        ResponseEntity<ChatResponse, SummaryResult> result = chatClient.prompt()
                 .system(SYSTEM)
                 .user(prompt)
                 .call()
-                .entity(SummaryResult.class); // 응답 JSON → SummaryResult 객체
+                .responseEntity(SummaryResult.class);
+        AiUsage.record(result.response());
+        return result.entity();
     }
 }

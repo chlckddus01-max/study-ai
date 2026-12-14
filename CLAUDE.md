@@ -53,7 +53,8 @@ study-ai/
 - 배포 (2026-12-10): Phase 4 반영 (DB 변경 없음)
 - 완료 (2026-12-10, ROADMAP Phase 5): 포트폴리오 마무리. `/api/hello`·`/api/ai/test` 삭제, 데모 계정은 관리자 아님(`ADMIN_EMAILS`만), 데모 비밀번호는 README에 공개(`studyai-demo-2026`, Render `DEMO_PASSWORD`). 샘플 PDF `docs/samples/`(직접 작성) + `scripts/seed-demo.sh`(업로드·요약·퀴즈, 중복 건너뜀). 단위 테스트 보강(JWT, 채점 `QuizService.grade`, 출처 "(3~5쪽)"), GitHub Actions CI(`.github/workflows/ci.yml`, pgvector·Redis 서비스 컨테이너), README 앞부분 포트폴리오 구성(GIF `docs/images/`, 기술 선택 이유, 구조도, 트러블슈팅)
 - 배포 (2026-12-10): Phase 5 반영. CI 첫 실행 통과(gh 토큰에 `workflow` 권한 추가 필요했음). 운영 데모 그룹의 기존 문서 4개(id 1,3,4,5)를 group 4(test)로 이동, seed-demo로 샘플 2개(문서 12·13, 퀴즈 3·4) 추가
-- 다음: ROADMAP Phase 6 개선 실험(선택)
+- 완료 (2026-12-14, ROADMAP Phase 6): 검색 정확도 평가셋(`./gradlew evalRetrieval`, 질문 54개, `docs/eval/`), 청킹 6가지 비교(설정 유지), 하이브리드 검색(BM25 한글 두 글자 단위 + 벡터, RRF, 기본값 켬, Hit@1 93% → 96%). 캐싱 효과: 요약·퀴즈 생성 비용(AI 호출·토큰·시간)을 `document_summaries`·`quizzes`에 저장(`AiUsage` ThreadLocal 집계 → `AiCost` @Embeddable), 요약 `reuse_count`, `GET /api/admin/ai-usage`로 아낀 호출·토큰 집계. 54쪽 요약 = AI 5번·37,566토큰·15.6초 → 재사용 9ms. 결과는 README "개선 실험"
+- 다음: Phase 6 배포 (git push → Render/Vercel 자동 배포, 운영 DB에는 ddl-auto가 document_summaries 컬럼 5개·quizzes 컬럼 4개를 추가)
 - git 저장소 초기화 완료 (main 브랜치, 2026-12-03 첫 커밋)
 
 ## 로컬 환경 주의사항

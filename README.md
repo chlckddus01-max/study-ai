@@ -96,11 +96,53 @@ flowchart LR
 | 퀴즈 **정답이 개발자 도구에 보일** 수 있음 | 문제와 정답을 한 번에 내려 브라우저에서 채점하면 응답 JSON에 정답이 들어 있다 | 문제 조회 응답에는 정답 필드 자체를 두지 않고, 채점·점수 저장은 서버에서. 정답·해설은 제출 후에만 (테스트로 확인) |
 | Render(싱가포르)에서 **AI 기능만 500** | Gemini가 요청을 보낸 서버 위치를 보고 거부(`User location is not supported`) | Render를 Oregon, Neon을 같은 지역(us-west-2)으로 옮김 |
 
+## 개선 실험 (문제 → 해결 → 수치)
+
+### 검색 정확도: 평가셋 → 청킹 비교 → 하이브리드 검색
+
+질문 54개와 정답 페이지로 만든 평가셋(`./gradlew evalRetrieval`)으로 RAG 설정을 숫자로 비교했다. 자세한 내용은 [docs/eval/README.md](docs/eval/README.md).
+
+| 실험 | 결과 |
+| --- | --- |
+| 기준선 (800자 / 겹침 150, 벡터 검색) | Hit@1 93%, MRR 0.960. 1위가 틀린 4개는 모두 "벨레이디의 모순", "lsof" 같은 용어 질문 |
+| 청킹 6가지 (500/800/1200자 × 겹침 0/150) | 작을수록 1위가 정확(500자 98%, 1200자 91%). 겹침은 영향 거의 없음 → 차이가 2~3문제라 설정은 유지 |
+| 하이브리드 검색 (BM25 키워드 + 벡터, RRF) | 운영 설정 Hit@1 **93% → 96%**, 용어 질문 89% → 96%. 기본값으로 켬 |
+
+### 캐싱 효과: 요약·퀴즈 재사용
+
+**문제**: 요약과 퀴즈는 AI 비용이 가장 큰 기능이다. 54쪽 자료 요약은 AI를 5번(나눠 요약 4번 + 합치기 1번) 부르고 15초 넘게 걸린다. 그룹원마다, 열 때마다 새로 만들면 비용과 대기 시간이 사람 수 × 열람 수만큼 는다.
+
+**해결**: 처음부터 "한 번 만들어 저장하고 그룹이 함께 쓴다"로 설계했다. 요약은 문서당 하나(`document_summaries`, `document_id` UNIQUE)를 저장해 돌려주고, 퀴즈는 한 번 만들어 그룹원 모두가 여러 번 푼다. 이번 단계에서는 그 효과를 **측정할 수 있게** 했다.
+
+- 만들 때 든 비용(AI 호출 수, 입력·출력 토큰, 걸린 시간)을 `document_summaries`·`quizzes`에 함께 저장 (`ai/AiUsage`, `ai/AiCost`). 토큰은 Gemini 응답의 `usage`에서 읽는다
+- 저장된 요약을 돌려줄 때마다 `reuse_count + 1`. 퀴즈는 기존 풀이 기록(`quiz_attempts`)에서 첫 풀이를 뺀 나머지를 재사용으로 센다
+- `GET /api/admin/ai-usage`: 재사용 횟수 × 만들 때 든 호출·토큰 = **아낀 AI 호출·토큰**. 메모리 카운터가 아니라 DB에 쌓으므로 Render 무료 서버가 재시작돼도 남는다
+
+**수치** (로컬, Gemini `gemini-3.5-flash-lite`, 응답 시간은 5번 중 중앙값)
+
+| 자료 | 요약 만들기 | 저장본 응답 | 퀴즈 5문제 만들기 | 저장된 퀴즈 열기 |
+| --- | --- | --- | --- | --- |
+| 샘플 5쪽 (3,710자) | AI 1번, 3,042 토큰, 3.0초 | 8ms | AI 1번, 3,514 토큰, 2.7초 | 11ms |
+| 평가용 8쪽 (10,972자) | AI 1번, 7,069 토큰, 2.7초 | 14ms | AI 1번, 6,694 토큰, 3.2초 | 9ms |
+| 강의자료 크기 54쪽 (54,264자) | **AI 5번, 37,566 토큰, 15.6초** | **9ms** | AI 1번, 6,731 토큰, 3.4초 | 7ms |
+
+54쪽 자료는 샘플 PDF 3개를 세 번 이어 붙여 만들었다 (15,000자 묶음 4개 → map-reduce).
+
+예를 들어 4명 스터디가 54쪽 자료 하나로 각자 요약을 2번 열고 퀴즈 하나를 2번씩 풀면 (위 측정값으로 계산):
+
+| | AI 호출 | 토큰 | 요약 대기 |
+| --- | --- | --- | --- |
+| 열 때마다 새로 만들기 | 48번 (요약 8 × 5 + 퀴즈 8 × 1) | 약 354,000 | 매번 15.6초 |
+| 저장해서 재사용 (현재) | 6번 (요약 5 + 퀴즈 1) | 약 44,000 | 처음 1번만 15.6초, 이후 9ms |
+
+AI 호출과 토큰 모두 **87.5% 감소**. Gemini 무료 등급은 분당 요청 수 제한이 있어, 호출 수가 줄어드는 것이 비용보다 더 직접적인 효과다 (429 오류 감소).
+
+**한계**: 재사용 횟수는 이 기록을 넣은 뒤부터 센다. 그 전에 만든 요약·퀴즈는 비용이 비어 있어(`measured`에서 빠짐) 아낀 양 계산에 들어가지 않는다. 퀴즈의 "첫 풀이를 뺀 나머지"는 "풀 때마다 새 퀴즈를 만든다"고 가정한 비교라, 같은 사람의 다시 풀기도 재사용으로 센다.
+
 ## 추후 개선
 
 - **Refresh Token:** 지금은 Access Token(24시간)만 있다. 짧은 Access Token + Refresh Token(재발급·폐기)으로
 - **S3 저장소:** PDF 원본을 DB 대신 S3에 (`StorageService` 구현체 추가)
-- **하이브리드 검색:** 용어·코드 질문에 약한 벡터 검색을 키워드 검색(PostgreSQL 전문 검색, pg_trgm)과 합치기. 검색 정확도 평가셋(질문 + 정답 페이지)으로 개선 폭을 수치로 확인
 - **작업 큐:** 임베딩 큐가 서버 메모리 안에 있어, 서버가 여러 대가 되면 Redis 큐로
 - **캐시:** 학습 현황은 볼 때마다 집계한다. 데이터가 늘면 요약 테이블이나 Redis 캐시
 - 그룹 나가기·멤버 관리, 비밀번호 변경, 오답 노트에서 다시 맞힌 문제 숨기기
@@ -224,6 +266,7 @@ BACKEND_URL=http://localhost:8081 npx vite --port 5180 --strictPort
 | GET | `/api/me/weekly` | `{weekStart, quizCount, attemptCount, averageScore, wrongCount, questionCount}` | 메인 화면 이번 주 요약 (한국 시간 월요일 0시부터) |
 | POST | `/api/documents/{id}/embeddings` | 문서 (PROCESSING) | 임베딩 다시 하기 ("다시 시도" 버튼). 처리 중이거나 글자 없는 문서는 400 |
 | POST | `/api/admin/embeddings/backfill` | `{"queued":[16,54]}` | RAG 이전에 올린 문서(조각 없음)를 한꺼번에 임베딩. **관리자만**(`ADMIN_EMAILS`) |
+| GET | `/api/admin/ai-usage` | `{summary: {...}, quiz: {...}}` 각각 `{generated, measured, aiCalls, inputTokens, outputTokens, avgGenerationMs, reused, savedCalls, savedTokens}` | 요약·퀴즈를 만드는 데 쓴 AI 비용과 재사용으로 아낀 호출·토큰. **관리자만** |
 | GET | `/api/documents/{id}` | 문서 정보(`groupName` 포함) + `pages: [{pageNumber, text}]` | 상세 + 페이지별 추출 텍스트 |
 | GET | `/api/documents/{id}/file` | 원본 PDF (`application/pdf`, inline) | PDF 뷰어용 (react-pdf가 토큰 헤더를 붙여 받는다) |
 | POST | `/api/documents/{id}/summary` | `{summary: [3~5줄], concepts: [{name, description}], chunkCount, createdAt, cached}` | 문서 요약. 처음엔 AI로 생성 후 저장, 이후엔 저장본 반환(`cached: true`). AI 실패 시 503 |

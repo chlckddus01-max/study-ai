@@ -73,7 +73,7 @@ class QuizPlayApiTest {
         groupId = group.id();
         documentId = documentRepository.save(Document.uploaded("os.pdf", alice.getId(), groupId)).getId();
 
-        Quiz quiz = quizRepository.save(new Quiz(documentId, alice.getId(), 3));
+        Quiz quiz = quizRepository.save(new Quiz(documentId, alice.getId(), 3, null));
         quizId = quiz.getId();
         for (int i = 0; i < 3; i++) {
             questionIds.add(questionRepository.save(new QuizQuestion(quiz, i + 1, "문제 " + (i + 1),

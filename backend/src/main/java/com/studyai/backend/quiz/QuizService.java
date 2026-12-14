@@ -1,5 +1,7 @@
 package com.studyai.backend.quiz;
 
+import com.studyai.backend.ai.AiCost;
+import com.studyai.backend.ai.AiUsage;
 import com.studyai.backend.common.AiUnavailableException;
 import com.studyai.backend.common.InvalidRequestException;
 import com.studyai.backend.common.NotFoundException;
@@ -80,11 +82,18 @@ public class QuizService {
             throw new InvalidRequestException("이 문서는 아직 질문 준비(임베딩)가 안 됐어요");
         }
         int pageCount = doc.getPageCount() == null ? 0 : doc.getPageCount();
-        List<DraftQuestion> questions = generateValid(toPrompt(material), count, pageCount, doc.getId());
+        List<DraftQuestion> questions;
+        AiCost cost;
+        try (AiUsage usage = AiUsage.start()) { // 형식 오류로 다시 물은 호출까지 포함해 센다
+            questions = generateValid(toPrompt(material), count, pageCount, doc.getId());
+            cost = AiCost.from(usage);
+            log.info("퀴즈 생성 documentId={} AI 호출 {}번, 토큰 {}+{}, {}ms", doc.getId(),
+                    cost.getAiCalls(), cost.getInputTokens(), cost.getOutputTokens(), cost.getGenerationMs());
+        }
 
         // AI 호출(수 초~수십 초)은 트랜잭션 밖에서 끝내고, 저장만 짧은 트랜잭션으로 묶는다 (퀴즈와 문제가 함께 저장되거나 함께 실패)
         Quiz quiz = tx.execute(status -> {
-            Quiz saved = quizRepository.save(new Quiz(doc.getId(), userId, count));
+            Quiz saved = quizRepository.save(new Quiz(doc.getId(), userId, count, cost));
             List<QuizQuestion> rows = new ArrayList<>();
             for (int i = 0; i < questions.size(); i++) {
                 DraftQuestion q = questions.get(i);

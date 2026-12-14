@@ -32,7 +32,7 @@ class StatsFixture {
     }
 
     QuizIds quiz(Long documentId, Long createdBy, int count) {
-        Quiz quiz = quizRepository.save(new Quiz(documentId, createdBy, count));
+        Quiz quiz = quizRepository.save(new Quiz(documentId, createdBy, count, null));
         List<Long> ids = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             ids.add(questionRepository.save(new QuizQuestion(quiz, i + 1, "문제 " + (i + 1),

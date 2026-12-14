@@ -1,6 +1,8 @@
 package com.studyai.backend.quiz;
 
+import com.studyai.backend.ai.AiCost;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -36,10 +38,14 @@ public class Quiz {
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
-    public Quiz(Long documentId, Long createdBy, int questionCount) {
+    @Embedded
+    private AiCost cost;             // 만드는 데 든 AI 호출·토큰·시간 (기록 도입 전 퀴즈는 null)
+
+    public Quiz(Long documentId, Long createdBy, int questionCount, AiCost cost) {
         this.documentId = documentId;
         this.createdBy = createdBy;
         this.questionCount = questionCount;
+        this.cost = cost;
         this.createdAt = LocalDateTime.now();
     }
 }

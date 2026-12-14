@@ -1,7 +1,10 @@
 package com.studyai.backend.quiz;
 
+import com.studyai.backend.ai.AiUsage;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.client.ResponseEntity;
+import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -47,10 +50,13 @@ public class QuizAi {
                 + "정답 위치가 한쪽으로 몰리지 않게 섞어라.\n"
                 + (feedback == null ? "" : "\n이전 응답에 다음 문제가 있었다. 고쳐서 다시 만들어라:\n" + feedback + "\n")
                 + "\n---\n" + material;
-        return chatClient.prompt()
+        // 객체와 함께 원래 응답(토큰 사용량)도 받아 AiUsage에 기록한다 (SummaryAi와 같은 방식)
+        ResponseEntity<ChatResponse, QuizDraft> result = chatClient.prompt()
                 .system(SYSTEM)
                 .user(prompt)
                 .call()
-                .entity(QuizDraft.class);
+                .responseEntity(QuizDraft.class);
+        AiUsage.record(result.response());
+        return result.entity();
     }
 }

@@ -1,5 +1,7 @@
 package com.studyai.backend.summary;
 
+import com.studyai.backend.ai.AiCost;
+import com.studyai.backend.ai.AiUsage;
 import com.studyai.backend.common.AiUnavailableException;
 import com.studyai.backend.common.InvalidRequestException;
 import com.studyai.backend.common.NotFoundException;
@@ -55,9 +57,10 @@ public class DocumentSummaryService {
         Document doc = documentRepository.findById(documentId)
                 .orElseThrow(() -> new NotFoundException("문서를 찾을 수 없어요: " + documentId));
 
-        // 이미 만든 요약이 있으면 AI를 부르지 않는다
+        // 이미 만든 요약이 있으면 AI를 부르지 않는다 (재사용 횟수만 센다 → 관리자 API에서 아낀 호출 수 계산)
         var saved = summaryRepository.findByDocumentId(documentId);
         if (saved.isPresent()) {
+            summaryRepository.incrementReuseCount(saved.get().getId());
             return SummaryResponse.from(saved.get(), true);
         }
 
@@ -74,20 +77,25 @@ public class DocumentSummaryService {
         }
 
         SummaryAi.SummaryResult result;
-        try {
+        AiCost cost;
+        try (AiUsage usage = AiUsage.start()) { // 이 블록 안의 AI 호출 수·토큰을 모은다
             result = chunks.size() == 1
                     ? ai.summarizeFinal(chunks.getFirst().text(), false)
                     : mapReduce(documentId, chunks);
+            cost = AiCost.from(usage);
+            log.info("요약 생성 documentId={} AI 호출 {}번, 토큰 {}+{}, {}ms", documentId,
+                    cost.getAiCalls(), cost.getInputTokens(), cost.getOutputTokens(), cost.getGenerationMs());
         } catch (RuntimeException e) {
             log.warn("요약 생성 실패 documentId={}: {}", documentId, e.toString());
             throw new AiUnavailableException("요약을 만들지 못했어요. 잠시 후 다시 시도해 주세요.");
         }
 
-        DocumentSummary summary = new DocumentSummary(doc, cleanLines(result), cleanConcepts(result), chunks.size());
+        DocumentSummary summary = new DocumentSummary(doc, cleanLines(result), cleanConcepts(result), chunks.size(), cost);
         try {
             return SummaryResponse.from(summaryRepository.save(summary), false);
         } catch (DataIntegrityViolationException e) {
             // 동시에 두 번 요청돼 다른 요청이 먼저 저장한 경우 (document_id UNIQUE) → 그걸 돌려준다
+            // (이 요청의 AI 호출은 이미 쓴 것이라 재사용으로 세지 않는다)
             return summaryRepository.findByDocumentId(documentId)
                     .map(s -> SummaryResponse.from(s, true))
                     .orElseThrow(() -> e);
