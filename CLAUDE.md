@@ -59,6 +59,7 @@ study-ai/
 - 완료 (2026-12-16): 그룹 나가기·관리. `DELETE /api/groups/{id}/members/me`(방장은 409), `POST .../owner`(방장 넘기기, `study_groups.owner_id`도 바꿈), `DELETE .../members/{userId}`(내보내기, 초대 코드도 재발급), `POST .../invite-code`, `DELETE /api/groups/{id}`(이름 확인, `GroupDeletionRepository`가 한 트랜잭션으로 표마다 DELETE). 데모 계정은 데모 그룹에서 나가기·삭제·양도 403(`DemoGroupPolicy`). 프론트 그룹 화면 "그룹 설정" 창(`GroupSettingsDialog`). DB 변경 없음. 설명은 README "나가기와 그룹 관리"
 - 배포 (2026-12-16): 그룹 관리 반영 (push `df1ef91`, CI 통과, DB 변경 없음). 새 버전 확인: 데모 계정으로 `DELETE /api/groups/1/members/me` → 403 "데모 계정은…"(이전 버전은 404)
 - 완료 (2026-12-16): 반응형. 폰 768px 미만·태블릿 768~1023px(`@media (max-width: 767.98px / 1023.98px)`, 변수 `--content-pad-*`·`--tap-min`·`--input-font-size`). 폰은 AppShell 상단 바 ☰ + Sidebar 서랍, 문서 상세 PDF/채팅/요약 탭(출처 칩 → PDF 탭), PDF 폭은 ResizeObserver, `100dvh`. Modal은 `createPortal`로 body에. 규칙은 DESIGN.md 7절, 설명은 README "반응형"
+- 배포 (2026-12-16): 반응형 반영 (push `602af10`, CI 통과, 프론트만 변경이라 Vercel만 새로 배포). 새 버전 확인: 배포된 JS 번들에 "메뉴 열기", index.html에 `interactive-widget=resizes-content`
 - 다음: 추가 기능 검토
 - git 저장소 초기화 완료 (main 브랜치, 2026-12-03 첫 커밋)
 
