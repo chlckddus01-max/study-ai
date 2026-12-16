@@ -58,4 +58,8 @@ public class GroupMember {
         member.joinedAt = LocalDateTime.now();
         return member;
     }
+
+    public void changeRole(GroupRole role) {
+        this.role = role;
+    }
 }

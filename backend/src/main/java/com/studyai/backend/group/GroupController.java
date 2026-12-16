@@ -7,6 +7,8 @@ import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import jakarta.validation.constraints.NotNull;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -49,6 +51,40 @@ public class GroupController {
     public GroupResponses.GroupDetail join(@AuthenticationPrincipal AuthUser user,
                                            @Valid @RequestBody JoinGroupRequest request) {
         return groupService.join(user.id(), request.inviteCode());
+    }
+
+    /** 그룹 나가기. 방장은 먼저 방장을 넘겨야 한다(409). 데모 계정은 데모 그룹에서 못 나간다(403) */
+    @DeleteMapping("/{groupId}/members/me")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void leave(@AuthenticationPrincipal AuthUser user, @PathVariable Long groupId) {
+        groupService.leave(groupId, user.id());
+    }
+
+    /** 방장 넘기기 (방장만). 대상은 이 그룹의 현재 멤버 */
+    @PostMapping("/{groupId}/owner")
+    public GroupResponses.GroupDetail transferOwner(@AuthenticationPrincipal AuthUser user, @PathVariable Long groupId,
+                                                    @Valid @RequestBody TransferOwnerRequest request) {
+        return groupService.transferOwner(groupId, user.id(), request.userId());
+    }
+
+    /**
+     * 멤버 내보내기 (방장만, 자기 자신은 불가). 초대 코드도 새로 바뀌므로 바뀐 그룹 상세를 돌려준다.
+     * "/members/me"(나가기)와 주소 모양이 같지만, Spring은 글자가 정해진 주소를 먼저 고른다
+     */
+    @DeleteMapping("/{groupId}/members/{userId}")
+    public GroupResponses.GroupDetail removeMember(@AuthenticationPrincipal AuthUser user, @PathVariable Long groupId,
+                                                   @PathVariable Long userId) {
+        return groupService.removeMember(groupId, user.id(), userId);
+    }
+
+    /** 초대 코드 재발급 (방장만). 이전 코드는 바로 무효 */
+    @PostMapping("/{groupId}/invite-code")
+    public GroupResponses.GroupDetail reissueInviteCode(@AuthenticationPrincipal AuthUser user,
+                                                        @PathVariable Long groupId) {
+        return groupService.reissueInviteCode(groupId, user.id());
+    }
+
+    public record TransferOwnerRequest(@NotNull(message = "새 방장을 골라 주세요") Long userId) {
     }
 
     public record CreateGroupRequest(

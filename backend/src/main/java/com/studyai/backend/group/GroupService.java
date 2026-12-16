@@ -1,5 +1,8 @@
 package com.studyai.backend.group;
 
+import com.studyai.backend.common.ConflictException;
+import com.studyai.backend.common.ForbiddenException;
+import com.studyai.backend.common.InvalidRequestException;
 import com.studyai.backend.common.NotFoundException;
 import com.studyai.backend.document.DocumentRepository;
 import com.studyai.backend.user.User;
@@ -26,6 +29,7 @@ public class GroupService {
     private final DocumentRepository documentRepository;
     private final InviteCodeGenerator codeGenerator;
     private final GroupAccess groupAccess;
+    private final DemoGroupPolicy demoGroupPolicy;
 
     /** 그룹 생성 + 만든 사람을 OWNER로 등록. 둘 중 하나만 저장되면 안 되므로 한 트랜잭션 */
     @Transactional
@@ -87,6 +91,76 @@ public class GroupService {
             }
         }
         return detail(group.getId(), userId);
+    }
+
+    // ── 나가기·관리 ──
+
+    /**
+     * 그룹 나가기. 일반 멤버는 바로 나가고, 올린 문서·풀이 기록은 그룹에 남는다.
+     * 방장은 그룹을 맡을 사람이 있어야 하므로 먼저 넘기게 하고(409), 혼자면 그룹 삭제를 안내한다(409).
+     */
+    @Transactional
+    public void leave(Long groupId, Long userId) {
+        GroupMember me = groupAccess.requireMember(groupId, userId);
+        demoGroupPolicy.requireNotDemoGroup(groupId, userId);
+        if (me.getRole() == GroupRole.OWNER) {
+            throw new ConflictException(memberRepository.countByGroupId(groupId) > 1
+                    ? "방장을 다른 멤버에게 넘긴 뒤 나갈 수 있어요"
+                    : "그룹 삭제를 이용해 주세요");
+        }
+        memberRepository.delete(me);
+    }
+
+    /** 방장 넘기기 (방장만). 나는 MEMBER가 되고, 대상(현재 멤버)이 OWNER가 된다 */
+    @Transactional
+    public GroupResponses.GroupDetail transferOwner(Long groupId, Long userId, Long targetUserId) {
+        GroupMember me = requireOwner(groupId, userId);
+        demoGroupPolicy.requireNotDemoGroup(groupId, userId);
+        if (targetUserId.equals(userId)) {
+            throw new InvalidRequestException("이미 방장이에요");
+        }
+        GroupMember target = memberRepository.findWithGroup(groupId, targetUserId)
+                .orElseThrow(() -> new InvalidRequestException("이 그룹의 멤버에게만 방장을 넘길 수 있어요"));
+        me.changeRole(GroupRole.MEMBER);
+        target.changeRole(GroupRole.OWNER);
+        me.getGroup().changeOwner(userRepository.getReferenceById(targetUserId));
+        // @Transactional 안에서 엔티티 값을 바꾸면 끝날 때 UPDATE가 나간다 (변경 감지). save를 부르지 않아도 된다
+        return detail(groupId, userId);
+    }
+
+    /**
+     * 멤버 내보내기 (방장만, 자기 자신은 불가).
+     * 내보낸 사람이 알고 있는 초대 코드로 다시 들어오지 못하게 초대 코드도 함께 새로 만든다.
+     * (차단 목록 테이블을 따로 두지 않는 방법. 다른 사람을 초대하려면 새 코드를 다시 알려 줘야 한다)
+     */
+    @Transactional
+    public GroupResponses.GroupDetail removeMember(Long groupId, Long userId, Long targetUserId) {
+        GroupMember me = requireOwner(groupId, userId);
+        if (targetUserId.equals(userId)) {
+            throw new InvalidRequestException("자기 자신은 내보낼 수 없어요. 그룹 나가기를 이용해 주세요");
+        }
+        GroupMember target = memberRepository.findWithGroup(groupId, targetUserId)
+                .orElseThrow(() -> new NotFoundException("이 그룹의 멤버가 아니에요"));
+        memberRepository.delete(target);
+        me.getGroup().changeInviteCode(newInviteCode());
+        return detail(groupId, userId);
+    }
+
+    /** 초대 코드 재발급 (방장만). 이전 코드로는 바로 참여할 수 없다 */
+    @Transactional
+    public GroupResponses.GroupDetail reissueInviteCode(Long groupId, Long userId) {
+        GroupMember me = requireOwner(groupId, userId);
+        me.getGroup().changeInviteCode(newInviteCode());
+        return detail(groupId, userId);
+    }
+
+    /** 멤버가 아니면 403(그룹이 없으면 404), 방장이 아니면 403 */
+    private GroupMember requireOwner(Long groupId, Long userId) {
+        GroupMember me = groupAccess.requireMember(groupId, userId);
+        if (me.getRole() != GroupRole.OWNER) {
+            throw new ForbiddenException("방장만 할 수 있어요");
+        }
+        return me;
     }
 
     /** 데모 데이터 초기화에서도 쓴다 */

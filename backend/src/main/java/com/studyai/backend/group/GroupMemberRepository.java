@@ -18,6 +18,8 @@ public interface GroupMemberRepository extends JpaRepository<GroupMember, Long> 
 
     boolean existsByGroupIdAndUserId(Long groupId, Long userId);
 
+    long countByGroupId(Long groupId);
+
     /**
      * 내가 속한 그룹들. JOIN FETCH: 멤버십을 읽으면서 그룹까지 한 번의 SQL로 가져온다.
      * (그냥 JOIN이면 그룹을 꺼낼 때마다 SELECT가 한 번씩 더 나간다 = N+1 문제)

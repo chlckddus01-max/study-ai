@@ -17,7 +17,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -96,6 +98,23 @@ class GroupStatsApiTest {
                 .andExpect(jsonPath("$.members[0].total.averageScore").value(63))
                 .andExpect(jsonPath("$.members[0].recent.attemptCount").value(1))
                 .andExpect(jsonPath("$.members[0].recent.averageScore").value(25));
+    }
+
+    @Test
+    void memberWhoLeftIsNotCountedButTheirRecordsStay() throws Exception {
+        submit(bob, 0, 1, 0, 0);
+        mockMvc.perform(delete("/api/groups/{g}/members/me", groupId).header(HttpHeaders.AUTHORIZATION, testUsers.bearer(bob)))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/groups/{g}/stats", groupId).header(HttpHeaders.AUTHORIZATION, testUsers.bearer(alice)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.members", hasSize(1)))
+                .andExpect(jsonPath("$.members[0].nickname").value("alice"));
+        // 나간 사람의 풀이·질문 기록은 지우지 않는다
+        Integer attempts = jdbc.queryForObject("SELECT COUNT(*) FROM quiz_attempts WHERE user_id = ?", Integer.class, bob.getId());
+        Integer questions = jdbc.queryForObject("SELECT COUNT(*) FROM chat_messages WHERE user_id = ?", Integer.class, bob.getId());
+        assertThat(attempts).isEqualTo(1);
+        assertThat(questions).isEqualTo(2);
     }
 
     @Test

@@ -53,4 +53,14 @@ public class StudyGroup {
         group.createdAt = LocalDateTime.now();
         return group;
     }
+
+    /** 초대 코드 재발급. 이전 코드는 바로 쓸 수 없게 된다 (코드는 그룹당 하나라서 덮어쓰면 끝) */
+    public void changeInviteCode(String inviteCode) {
+        this.inviteCode = inviteCode;
+    }
+
+    /** 방장 넘기기. 역할(group_members.role)과 함께 owner_id도 바꿔 둔다 (데모 그룹을 owner_id로 찾기 때문) */
+    public void changeOwner(User owner) {
+        this.owner = owner;
+    }
 }
