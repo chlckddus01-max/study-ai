@@ -145,7 +145,7 @@ AI 호출과 토큰 모두 **87.5% 감소**. Gemini 무료 등급은 분당 요�
 - **S3 저장소:** PDF 원본을 DB 대신 S3에 (`StorageService` 구현체 추가)
 - **작업 큐:** 임베딩 큐가 서버 메모리 안에 있어, 서버가 여러 대가 되면 Redis 큐로
 - **캐시:** 학습 현황은 볼 때마다 집계한다. 데이터가 늘면 요약 테이블이나 Redis 캐시
-- 그룹 나가기·멤버 관리, 비밀번호 변경, 오답 노트에서 다시 맞힌 문제 숨기기
+- 비밀번호 변경, 오답 노트에서 다시 맞힌 문제 숨기기
 
 ---
 
@@ -249,6 +249,11 @@ BACKEND_URL=http://localhost:8081 npx vite --port 5180 --strictPort
 | GET | `/api/groups/me` | `[{id, name, description, myRole, memberCount, documentCount}]` | 내가 속한 그룹 목록 |
 | GET | `/api/groups/{groupId}` | `{..., inviteCode, members: [{userId, nickname, role, joinedAt}]}` | 그룹 상세. 멤버만 |
 | POST | `/api/groups/join` | 그룹 상세 | 초대 코드로 참여 `{inviteCode}`. 이미 멤버여도 성공, 없는 코드 404 |
+| DELETE | `/api/groups/{groupId}/members/me` | `204` | 그룹 나가기. 방장이면 409(다른 멤버가 있으면 "방장을 넘긴 뒤", 혼자면 "그룹 삭제를 이용"). 데모 계정은 데모 그룹에서 403 |
+| POST | `/api/groups/{groupId}/owner` | 그룹 상세 | 방장 넘기기 `{userId}`. **방장만**. 대상이 멤버가 아니면 400 |
+| DELETE | `/api/groups/{groupId}/members/{userId}` | 그룹 상세 (새 초대 코드) | 멤버 내보내기. **방장만**, 자기 자신 400, 멤버가 아니면 404. 초대 코드도 새로 바뀐다 |
+| POST | `/api/groups/{groupId}/invite-code` | 그룹 상세 (새 초대 코드) | 초대 코드 재발급. **방장만**. 이전 코드는 바로 404 |
+| DELETE | `/api/groups/{groupId}` | `204` | 그룹 삭제 `{name}` (그룹 이름과 같아야 함, 다르면 400). **방장만**. 안의 문서·퀴즈·기록 전부 삭제. 데모 계정은 데모 그룹에서 403 |
 | GET | `/api/groups/{groupId}/documents` | 문서 목록 (최신순, `uploaderNickname` 포함) | 그룹 문서 목록. 멤버만. 처리 중인 문서는 `progress`(0~100) |
 | POST | `/api/groups/{groupId}/documents` | `201 {id, fileName, status, pageCount, uploadedAt, userId, groupId, errorMessage, progress, uploaderNickname}` | 그룹에 PDF 업로드 (multipart `file`, PDF만, 10MB 이하 → 400/413). 멤버만. 텍스트 추출까지 하고 바로 응답(PROCESSING, progress 10). 임베딩은 백그라운드 → 끝나면 DONE |
 | POST | `/api/documents/{id}/chat` | SSE (`token` 여러 번 → `done {"sources":[3,5]}`, 실패 시 `error {"message"}`) | 문서 채팅 (RAG). 질문 최대 2000자. 근거가 없으면 "문서에서 찾지 못했어요" + `sources: []`. 권한은 스트림 시작 전에 검사(멤버가 아니면 일반 403 JSON) |
@@ -391,6 +396,13 @@ docker compose down      # 종료 (-v: 데이터 볼륨까지 삭제)
 - 문서는 그룹에 속한다(`documents.group_id`). 문서 상세·원본·채팅·요약·다시 시도는 그 그룹 멤버만 (아니면 403)
 - 초대 코드: 대문자+숫자 8자리(헷갈리는 0/O, 1/I/L 제외), `SecureRandom`
 - 내 그룹 목록의 멤버 수·문서 수는 그룹마다 COUNT를 부르지 않고 `GROUP BY` 한 번씩으로 구한다 (N+1 방지)
+
+### 나가기와 그룹 관리
+- **나가기**: 일반 멤버는 바로 나간다. 올린 문서와 풀이·질문 기록은 지우지 않고 그룹에 남긴다. 학습 현황은 `group_members` 기준이라 나간 사람은 표에서 빠진다
+- **방장**은 그룹을 맡을 사람이 있어야 해서 바로 못 나간다: 다른 멤버가 있으면 409 "방장을 다른 멤버에게 넘긴 뒤 나갈 수 있어요", 혼자면 409 "그룹 삭제를 이용해 주세요"
+- **내보내기**하면 초대 코드도 새로 바뀐다. 내보낸 사람이 알던 코드로 다시 들어오지 못하게 하려는 것이고, 차단 목록 테이블을 따로 두지 않는 방법이다 (DB 변경 없음). 다른 사람을 초대하려면 새 코드를 알려 줘야 한다
+- **그룹 삭제**는 그룹 이름을 똑같이 입력해야 한다(화면과 서버 둘 다 확인). 문서·원본 파일·페이지·조각·요약·퀴즈(문제·풀이·답)·채팅 기록·멤버를 한 트랜잭션에서 표마다 `DELETE` 한 번씩 지운다 (`GroupDeletionRepository`). 일부 표는 FK가 없어서(`quizzes.document_id` 등) DB가 대신 지워 주지 않으므로, 가리키는 쪽부터 순서대로 지운다
+- **데모 그룹 보호**: 데모 비밀번호가 공개돼 있어, 데모 계정으로는 데모 그룹에서 나가기·삭제·방장 넘기기를 막는다(403). 방장 넘기기까지 막는 이유는 데모 그룹을 "데모 계정이 방장인 첫 그룹"으로 찾기 때문 (`DemoGroupPolicy`)
 
 ### 기존 데이터 이전
 로그인 기능 전에는 모든 문서가 `user_id = 1, group_id = 1`로 저장돼 있었다. 서버가 시작할 때 `DemoDataInitializer`가

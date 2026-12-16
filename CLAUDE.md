@@ -56,7 +56,8 @@ study-ai/
 - 완료 (2026-12-14, ROADMAP Phase 6): 검색 정확도 평가셋(`./gradlew evalRetrieval`, 질문 54개, `docs/eval/`), 청킹 6가지 비교(설정 유지), 하이브리드 검색(BM25 한글 두 글자 단위 + 벡터, RRF, 기본값 켬, Hit@1 93% → 96%). 캐싱 효과: 요약·퀴즈 생성 비용(AI 호출·토큰·시간)을 `document_summaries`·`quizzes`에 저장(`AiUsage` ThreadLocal 집계 → `AiCost` @Embeddable), 요약 `reuse_count`, `GET /api/admin/ai-usage`로 아낀 호출·토큰 집계. 54쪽 요약 = AI 5번·37,566토큰·15.6초 → 재사용 9ms. 결과는 README "개선 실험"
 - 배포 (2026-12-15): Phase 6 반영 (push `4392d07`, CI 통과). 운영 DB에는 ddl-auto가 `document_summaries` 컬럼 5개·`quizzes` 컬럼 4개를 추가. 데모 계정으로 로그인·요약·퀴즈 동작 확인. 응답에 버전 정보가 없어 새 버전 반영 여부는 Render Events로 확인한다
 - Render 무료 서버는 15분 동안 요청이 없으면 잠들고, 첫 요청에 약 65초가 걸린다. 이때 로그인이 실패한 것처럼 보일 수 있다 (2026-12-16 확인, DB·로그인 자체는 정상)
-- 다음: Phase 6 이후 추가 기능 검토 중 (ROADMAP Phase 1~6 모두 끝남)
+- 완료 (2026-12-16): 그룹 나가기·관리. `DELETE /api/groups/{id}/members/me`(방장은 409), `POST .../owner`(방장 넘기기, `study_groups.owner_id`도 바꿈), `DELETE .../members/{userId}`(내보내기, 초대 코드도 재발급), `POST .../invite-code`, `DELETE /api/groups/{id}`(이름 확인, `GroupDeletionRepository`가 한 트랜잭션으로 표마다 DELETE). 데모 계정은 데모 그룹에서 나가기·삭제·양도 403(`DemoGroupPolicy`). 프론트 그룹 화면 "그룹 설정" 창(`GroupSettingsDialog`). DB 변경 없음. 설명은 README "나가기와 그룹 관리"
+- 다음: 그룹 관리 배포(push), 이후 추가 기능 검토
 - git 저장소 초기화 완료 (main 브랜치, 2026-12-03 첫 커밋)
 
 ## 로컬 환경 주의사항
