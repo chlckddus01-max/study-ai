@@ -8,6 +8,7 @@ import com.studyai.backend.document.DocumentRepository;
 import com.studyai.backend.user.User;
 import com.studyai.backend.user.UserRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +18,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class GroupService {
@@ -30,6 +32,7 @@ public class GroupService {
     private final InviteCodeGenerator codeGenerator;
     private final GroupAccess groupAccess;
     private final DemoGroupPolicy demoGroupPolicy;
+    private final GroupDeletionRepository deletionRepository;
 
     /** 그룹 생성 + 만든 사람을 OWNER로 등록. 둘 중 하나만 저장되면 안 되므로 한 트랜잭션 */
     @Transactional
@@ -152,6 +155,23 @@ public class GroupService {
         GroupMember me = requireOwner(groupId, userId);
         me.getGroup().changeInviteCode(newInviteCode());
         return detail(groupId, userId);
+    }
+
+    /**
+     * 그룹 삭제 (방장만). 실수로 지우지 않게 그룹 이름을 정확히 입력해야 한다.
+     * 문서·원본 파일·페이지·조각·요약·퀴즈(문제·풀이·답)·채팅 기록·멤버를 한 트랜잭션으로 지운다.
+     * 중간에 하나라도 실패하면 전부 취소된다 (일부만 지워진 그룹이 남지 않는다).
+     */
+    @Transactional
+    public void delete(Long groupId, Long userId, String confirmName) {
+        GroupMember me = requireOwner(groupId, userId);
+        demoGroupPolicy.requireNotDemoGroup(groupId, userId);
+        String name = me.getGroup().getName();
+        if (confirmName == null || !confirmName.strip().equals(name)) {
+            throw new InvalidRequestException("그룹 이름이 일치하지 않아요");
+        }
+        var deleted = deletionRepository.deleteGroupAndContents(groupId);
+        log.info("그룹 삭제 groupId={} by userId={}: {}", groupId, userId, deleted);
     }
 
     /** 멤버가 아니면 403(그룹이 없으면 404), 방장이 아니면 403 */

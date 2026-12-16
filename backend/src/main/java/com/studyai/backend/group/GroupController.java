@@ -84,6 +84,20 @@ public class GroupController {
         return groupService.reissueInviteCode(groupId, user.id());
     }
 
+    /**
+     * 그룹 삭제 (방장만). body의 name이 그룹 이름과 같아야 지운다(400). 그 안의 문서·퀴즈·기록도 모두 지워진다.
+     * DELETE에도 body를 실을 수 있다. 확인용 이름을 주소(?name=)에 넣으면 서버 접속 기록에 남아서 body로 받는다
+     */
+    @DeleteMapping("/{groupId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@AuthenticationPrincipal AuthUser user, @PathVariable Long groupId,
+                       @Valid @RequestBody DeleteGroupRequest request) {
+        groupService.delete(groupId, user.id(), request.name());
+    }
+
+    public record DeleteGroupRequest(@NotBlank(message = "확인을 위해 그룹 이름을 입력해 주세요") String name) {
+    }
+
     public record TransferOwnerRequest(@NotNull(message = "새 방장을 골라 주세요") Long userId) {
     }
 
