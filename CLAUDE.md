@@ -32,7 +32,7 @@ study-ai/
 - DB/Redis: `docker compose up -d` (Postgres는 5433, Redis는 6379). Docker CLI 경로는 `~/.docker/bin`
 - 설정값은 루트 `.env`에서 읽는다(`spring.config.import`). AI 키는 `GEMINI_API_KEY`(`.env` 또는 OS 환경변수)
 
-## 현재 진행 상황 (2026-12-10 기준)
+## 현재 진행 상황 (2026-12-16 기준)
 - 완료: backend 기본 세팅 (Boot 4.2.0, Java 21 / Web, Actuator, Validation, Lombok, DevTools만), `GET /api/hello` + MockMvc 테스트
 - 완료: frontend 기본 세팅 (Vite 8 + React 19 + TS), 첫 화면에서 `/api/hello` 호출해 메시지 표시
 - 프론트-백 연동은 CORS 대신 Vite 개발 서버 프록시 사용 (`frontend/vite.config.ts`, `BACKEND_URL` 환경변수로 대상 변경 가능)
@@ -54,7 +54,9 @@ study-ai/
 - 완료 (2026-12-10, ROADMAP Phase 5): 포트폴리오 마무리. `/api/hello`·`/api/ai/test` 삭제, 데모 계정은 관리자 아님(`ADMIN_EMAILS`만), 데모 비밀번호는 README에 공개(`studyai-demo-2026`, Render `DEMO_PASSWORD`). 샘플 PDF `docs/samples/`(직접 작성) + `scripts/seed-demo.sh`(업로드·요약·퀴즈, 중복 건너뜀). 단위 테스트 보강(JWT, 채점 `QuizService.grade`, 출처 "(3~5쪽)"), GitHub Actions CI(`.github/workflows/ci.yml`, pgvector·Redis 서비스 컨테이너), README 앞부분 포트폴리오 구성(GIF `docs/images/`, 기술 선택 이유, 구조도, 트러블슈팅)
 - 배포 (2026-12-10): Phase 5 반영. CI 첫 실행 통과(gh 토큰에 `workflow` 권한 추가 필요했음). 운영 데모 그룹의 기존 문서 4개(id 1,3,4,5)를 group 4(test)로 이동, seed-demo로 샘플 2개(문서 12·13, 퀴즈 3·4) 추가
 - 완료 (2026-12-14, ROADMAP Phase 6): 검색 정확도 평가셋(`./gradlew evalRetrieval`, 질문 54개, `docs/eval/`), 청킹 6가지 비교(설정 유지), 하이브리드 검색(BM25 한글 두 글자 단위 + 벡터, RRF, 기본값 켬, Hit@1 93% → 96%). 캐싱 효과: 요약·퀴즈 생성 비용(AI 호출·토큰·시간)을 `document_summaries`·`quizzes`에 저장(`AiUsage` ThreadLocal 집계 → `AiCost` @Embeddable), 요약 `reuse_count`, `GET /api/admin/ai-usage`로 아낀 호출·토큰 집계. 54쪽 요약 = AI 5번·37,566토큰·15.6초 → 재사용 9ms. 결과는 README "개선 실험"
-- 다음: Phase 6 배포 (git push → Render/Vercel 자동 배포, 운영 DB에는 ddl-auto가 document_summaries 컬럼 5개·quizzes 컬럼 4개를 추가)
+- 배포 (2026-12-15): Phase 6 반영 (push `4392d07`, CI 통과). 운영 DB에는 ddl-auto가 `document_summaries` 컬럼 5개·`quizzes` 컬럼 4개를 추가. 데모 계정으로 로그인·요약·퀴즈 동작 확인. 응답에 버전 정보가 없어 새 버전 반영 여부는 Render Events로 확인한다
+- Render 무료 서버는 15분 동안 요청이 없으면 잠들고, 첫 요청에 약 65초가 걸린다. 이때 로그인이 실패한 것처럼 보일 수 있다 (2026-12-16 확인, DB·로그인 자체는 정상)
+- 다음: Phase 6 이후 추가 기능 검토 중 (ROADMAP Phase 1~6 모두 끝남)
 - git 저장소 초기화 완료 (main 브랜치, 2026-12-03 첫 커밋)
 
 ## 로컬 환경 주의사항
