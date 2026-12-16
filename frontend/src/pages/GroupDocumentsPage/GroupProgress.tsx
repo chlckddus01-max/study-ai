@@ -54,36 +54,39 @@ function GroupProgress({ groupId }: { groupId: number }) {
           </div>
         </div>
 
-        <div className={`${styles.row} ${styles.headerRow}`}>
-          <span>멤버</span>
-          <span className={styles.num}>푼 퀴즈</span>
-          <span className={styles.num}>평균 점수</span>
-          <span className={styles.num}>질문</span>
-          <span className={styles.num}>마지막 활동</span>
+        {/* tableScroll: 폰에서 표가 화면보다 넓어지면 이 상자 안에서만 옆으로 스크롤 */}
+        <div className={styles.tableScroll}>
+          <div className={`${styles.row} ${styles.headerRow}`}>
+            <span>멤버</span>
+            <span className={styles.num}>푼 퀴즈</span>
+            <span className={styles.num}>평균 점수</span>
+            <span className={styles.num}>질문</span>
+            <span className={styles.num}>마지막 활동</span>
+          </div>
+          <ul className={styles.list}>
+            {stats?.members.map((m) => {
+              // period 값으로 전체/최근 7일 중 하나를 고른다 (m['total'] 또는 m['recent'])
+              const a: Activity = m[period]
+              return (
+                <li key={m.userId} className={m.me ? `${styles.row} ${styles.me}` : styles.row}>
+                  <span className={styles.name}>
+                    {m.nickname}
+                    {m.me && <span className={styles.meTag}>나</span>}
+                    {m.role === 'OWNER' && <span className={styles.ownerTag}>만든 사람</span>}
+                  </span>
+                  <span className={styles.num}>
+                    {a.quizCount}개{a.attemptCount > a.quizCount && <span className={styles.dim}> ({a.attemptCount}회)</span>}
+                  </span>
+                  <span className={styles.num}>{a.averageScore === null ? '-' : `${a.averageScore}점`}</span>
+                  <span className={styles.num}>{a.questionCount}개</span>
+                  <span className={`${styles.num} ${styles.dim}`}>
+                    {m.lastActivityAt ? formatMonthDot(m.lastActivityAt) : '-'}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
         </div>
-        <ul className={styles.list}>
-          {stats?.members.map((m) => {
-            // period 값으로 전체/최근 7일 중 하나를 고른다 (m['total'] 또는 m['recent'])
-            const a: Activity = m[period]
-            return (
-              <li key={m.userId} className={m.me ? `${styles.row} ${styles.me}` : styles.row}>
-                <span className={styles.name}>
-                  {m.nickname}
-                  {m.me && <span className={styles.meTag}>나</span>}
-                  {m.role === 'OWNER' && <span className={styles.ownerTag}>만든 사람</span>}
-                </span>
-                <span className={styles.num}>
-                  {a.quizCount}개{a.attemptCount > a.quizCount && <span className={styles.dim}> ({a.attemptCount}회)</span>}
-                </span>
-                <span className={styles.num}>{a.averageScore === null ? '-' : `${a.averageScore}점`}</span>
-                <span className={styles.num}>{a.questionCount}개</span>
-                <span className={`${styles.num} ${styles.dim}`}>
-                  {m.lastActivityAt ? formatMonthDot(m.lastActivityAt) : '-'}
-                </span>
-              </li>
-            )
-          })}
-        </ul>
         <p className={styles.note}>
           이 그룹 문서로 푼 퀴즈와 AI에게 한 질문만 세요. 평균 점수는 제출할 때마다의 정답률 평균이에요.
         </p>

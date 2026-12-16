@@ -64,6 +64,7 @@
   border-radius: var(--radius);
   background: var(--bg-subtle);
   font: inherit;
+  font-size: var(--input-font-size); /* 폰·태블릿 16px (아이폰 Safari 확대 방지) */
   color: var(--ink);
 }
 
@@ -130,4 +131,33 @@
 
 .switchLink:hover {
   color: var(--accent-hover);
+}
+
+/* ── 폰: 위아래 여백을 줄이고 위쪽에 붙여, 키보드가 올라와도 입력칸이 보이게 ── */
+@media (max-width: 767.98px) {
+  .page {
+    align-items: flex-start;
+    padding: 40px 20px;
+  }
+
+  .title {
+    font-size: 24px;
+  }
+}
+
+/* 태블릿 이하: 로고와 "가입하기"·"로그인" 링크도 누르는 곳이므로 44px 높이로 */
+@media (max-width: 1023.98px) {
+  .switchLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap-min);
+    padding: 0 4px;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    min-height: var(--tap-min);
+  }
 }

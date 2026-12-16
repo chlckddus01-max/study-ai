@@ -70,3 +70,19 @@ a.row:hover .main {
   font-size: 13px;
   color: var(--muted);
 }
+
+/* ── 폰: 문서 목록과 같은 방식으로 두 줄 (1줄: 퀴즈 이름 / 2줄: 만든 사람 · 날짜 · 점수) ── */
+@media (max-width: 767.98px) {
+  .headerRow {
+    display: none;
+  }
+
+  .row {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    gap: 6px 12px;
+  }
+
+  .main {
+    grid-column: 1 / -1;
+  }
+}

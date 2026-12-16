@@ -390,3 +390,62 @@
 .link {
   color: var(--accent);
 }
+
+/* ── 태블릿 이하: 누르는 영역 44px ── */
+@media (max-width: 1023.98px) {
+  .back,
+  .sourceLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap-min);
+  }
+
+  .sourceLink {
+    margin-top: 4px;
+  }
+
+  /* 문제 번호 점: 점 모양(10px)은 그대로 두고, 손가락이 닿는 영역만 투명하게 넓힌다 */
+  .dots {
+    gap: 20px;
+  }
+
+  .dot {
+    position: relative;
+    min-width: 0; /* global.css의 44px 크기를 끈다 (점이 커지지 않게) */
+    min-height: 0;
+  }
+
+  .dot::after {
+    content: '';
+    position: absolute;
+    inset: -17px; /* 10px + 17px×2 = 44px */
+  }
+}
+
+/* ── 폰 ── */
+@media (max-width: 767.98px) {
+  .page {
+    min-height: 100dvh;
+  }
+
+  .topBar {
+    gap: 8px;
+    height: 52px;
+    padding: 0 12px;
+  }
+
+  .main {
+    padding: 24px 16px 56px;
+  }
+
+  .option {
+    padding: 12px;
+  }
+
+  .scoreBlock {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    padding: 18px 16px;
+  }
+}

@@ -188,3 +188,61 @@
   font-size: 12px;
   color: var(--muted);
 }
+
+/* ── 태블릿 이하: 왼쪽 메뉴가 있어 본문이 좁으므로 최근 문서·최근 질문을 위아래로 ── */
+@media (max-width: 1023.98px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 30px;
+  }
+
+  .continueButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--tap-min);
+  }
+}
+
+/* ── 폰 ── */
+@media (max-width: 767.98px) {
+  .page {
+    gap: 24px;
+  }
+
+  .title {
+    font-size: 22px;
+  }
+
+  /* 이어서 공부하기: 글 아래에 버튼 (가로로 두면 글이 너무 좁아진다) */
+  .continue {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    padding: 18px 16px;
+  }
+
+  .continueEmpty {
+    padding: 18px 16px;
+  }
+
+  /* 이번 주 학습: 네 칸 → 두 칸씩 두 줄 */
+  .week {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .weekItem + .weekItem {
+    padding-left: 0;
+    border-left: none;
+  }
+
+  /* 오른쪽 칸(2, 4번째)만 세로 구분선, 아래 줄(3, 4번째)은 위에 가로 구분선 */
+  .weekItem:nth-child(even) {
+    padding-left: 16px;
+    border-left: 1px solid var(--border);
+  }
+
+  .weekItem:nth-child(n + 3) {
+    border-top: 1px solid var(--border);
+  }
+}
