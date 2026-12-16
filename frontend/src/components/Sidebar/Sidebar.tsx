@@ -11,8 +11,14 @@ function menuClass({ isActive }: { isActive: boolean }) {
   return isActive ? `${styles.menuItem} ${styles.active}` : styles.menuItem
 }
 
+type SidebarProps = {
+  isOpen: boolean // 폰에서 서랍이 열려 있는지 (데스크톱에서는 늘 보이므로 쓰지 않는다)
+  onNavigate: () => void // 메뉴 항목을 눌렀을 때: 폰에서 서랍을 닫는다
+}
+
 // 왼쪽 메뉴 (DESIGN.md 4절). 그룹 목록과 로그인 정보는 저장소(Zustand)에서 바로 꺼낸다.
-function Sidebar() {
+// 폰에서는 같은 메뉴가 왼쪽에서 밀려 나오는 서랍이 된다 (모양은 CSS 미디어쿼리가 바꾼다)
+function Sidebar({ isOpen, onNavigate }: SidebarProps) {
   const user = useAuthStore((s) => s.user)
   const logout = useAuthStore((s) => s.logout)
   const groups = useGroupStore((s) => s.groups)
@@ -21,20 +27,26 @@ function Sidebar() {
   // 지금 열려 있는 창. null이면 아무 창도 안 열림
   const [dialog, setDialog] = useState<'create' | 'join' | null>(null)
 
+  // 새 그룹·초대 코드 창을 열 때도 서랍은 닫는다 (창은 화면 가운데에 따로 뜬다)
+  function openDialog(kind: 'create' | 'join') {
+    onNavigate()
+    setDialog(kind)
+  }
+
   function handleLogout() {
     resetGroups() // 다음에 로그인한 사람에게 이전 그룹 목록이 보이지 않게
     logout() // 토큰을 지우면 ProtectedRoute가 로그인 화면으로 보낸다
   }
 
   return (
-    <aside className={styles.sidebar}>
-      <NavLink to="/" className={styles.logo}>
+    <aside id="app-sidebar" className={isOpen ? `${styles.sidebar} ${styles.open}` : styles.sidebar}>
+      <NavLink to="/" className={styles.logo} onClick={onNavigate}>
         study<span className={styles.logoDot}>·</span>ai
       </NavLink>
 
       <nav className={styles.menu}>
         {/* end: "/"가 모든 경로의 앞부분과 일치하지 않도록, 정확히 "/"일 때만 선택 표시 */}
-        <NavLink to="/" end className={menuClass}>
+        <NavLink to="/" end className={menuClass} onClick={onNavigate}>
           홈
         </NavLink>
       </nav>
@@ -43,15 +55,15 @@ function Sidebar() {
       <nav className={styles.menu}>
         {/* 배열.map(): 배열의 각 항목을 화면 요소로 바꾼다. key는 React가 항목을 구분하는 고유값 */}
         {groups.map((group) => (
-          <NavLink key={group.id} to={`/groups/${group.id}/documents`} className={menuClass}>
+          <NavLink key={group.id} to={`/groups/${group.id}/documents`} className={menuClass} onClick={onNavigate}>
             {group.name}
           </NavLink>
         ))}
         {groups.length === 0 && <p className={styles.emptyGroups}>아직 참여한 그룹이 없어요</p>}
-        <button type="button" className={styles.newGroup} onClick={() => setDialog('create')}>
+        <button type="button" className={styles.newGroup} onClick={() => openDialog('create')}>
           ＋ 새 그룹
         </button>
-        <button type="button" className={styles.joinGroup} onClick={() => setDialog('join')}>
+        <button type="button" className={styles.joinGroup} onClick={() => openDialog('join')}>
           초대 코드로 참여
         </button>
       </nav>

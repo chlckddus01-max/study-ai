@@ -27,6 +27,9 @@
 }
 
 .menuItem {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap-min); /* 폰·태블릿 44px */
   padding: 8px 12px;
   border-radius: var(--radius);
   font-size: 14px;
@@ -119,6 +122,7 @@
 
 .logout {
   flex-shrink: 0;
+  min-width: var(--tap-min);
   padding: 2px 4px;
   border: none;
   background: none;
@@ -128,4 +132,50 @@
 
 .logout:hover {
   color: var(--ink);
+}
+
+/* 태블릿: 본문 자리를 조금 더 주려고 메뉴 폭을 줄인다 */
+@media (max-width: 1023.98px) {
+  .sidebar {
+    width: 200px;
+  }
+}
+
+/* 폰: 왼쪽에서 밀려 나오는 서랍 */
+@media (max-width: 767.98px) {
+  .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 50; /* 서랍 뒤 막(40) 위, 창(Modal 100) 아래 */
+    width: min(280px, 82vw);
+    overflow-y: auto;
+    transform: translateX(-100%); /* 닫힘: 자기 폭만큼 왼쪽 화면 밖으로 */
+    visibility: hidden; /* 닫혀 있을 때 화면 밖 링크에 Tab 키로 들어가지 않게 */
+    transition: transform 0.2s ease, visibility 0.2s;
+    box-shadow: 4px 0 16px rgb(30 36 48 / 0.12);
+  }
+
+  .open {
+    transform: translateX(0);
+    visibility: visible;
+  }
+}
+
+/* 움직임을 줄이도록 설정한 사용자에게는 애니메이션 없이 */
+@media (prefers-reduced-motion: reduce) {
+  .sidebar {
+    transition: none;
+  }
+}
+
+/* 태블릿 이하: 로고도 누르는 링크이므로 44px 높이로 */
+@media (max-width: 1023.98px) {
+  .logo {
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    min-height: var(--tap-min);
+  }
 }

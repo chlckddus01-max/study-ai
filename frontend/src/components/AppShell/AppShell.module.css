@@ -6,6 +6,82 @@
 .content {
   flex: 1;
   min-width: 0;
-  padding: 40px 44px;
+  padding: var(--content-pad-y) var(--content-pad-x); /* 화면 폭에 따라 tokens.css가 값을 바꾼다 */
   background: var(--bg);
+}
+
+/* 폰 상단 바와 서랍 뒤 막: 데스크톱·태블릿에서는 안 보인다 */
+.mobileBar,
+.backdrop {
+  display: none;
+}
+
+/* ── 폰 (768px 미만) ── */
+@media (max-width: 767.98px) {
+  /* 위: 상단 바, 아래: 본문 (세로로 쌓기) */
+  .shell {
+    flex-direction: column;
+  }
+
+  .mobileBar {
+    position: sticky; /* 본문을 스크롤해도 화면 위에 붙어 있다 */
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 52px;
+    padding: 0 8px;
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgb(30 36 48 / 0.35); /* Modal 배경과 같은 반투명 먹색 */
+  }
+}
+
+.menuButton {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+}
+
+.menuButton:active {
+  background: rgb(255 255 255 / 0.5);
+}
+
+/* 가로줄 세 개: 가운데 줄은 이 요소, 위아래 줄은 box-shadow로 복사 */
+.menuIcon {
+  width: 18px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--ink);
+  box-shadow: 0 -6px 0 var(--ink), 0 6px 0 var(--ink);
+}
+
+.logo {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.logoDot {
+  color: var(--accent);
+}
+
+@media (max-width: 767.98px) {
+  .logo {
+    display: flex;
+    align-items: center;
+    min-height: var(--tap-min);
+  }
 }

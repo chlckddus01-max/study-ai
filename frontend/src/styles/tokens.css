@@ -35,4 +35,35 @@
 
   /* 글꼴 — DESIGN.md 3절 */
   --font-sans: 'IBM Plex Sans KR', system-ui, -apple-system, sans-serif;
+
+  /* 반응형 레이아웃 — DESIGN.md 7절. 아래 @media에서 화면 폭에 따라 값만 바꾼다 */
+  --content-pad-y: 40px;    /* 본문 위아래 여백 */
+  --content-pad-x: 44px;    /* 본문 좌우 여백 */
+  --tap-min: 0px;           /* 누르는 영역 최소 크기. 마우스 화면은 원래 크기 그대로 */
+  --input-font-size: 14px;  /* 입력칸 글자 크기 */
 }
+
+/*
+ * 화면 폭 기준 (DESIGN.md 7절): 폰 < 768px ≤ 태블릿 < 1024px ≤ 데스크톱
+ * 미디어쿼리의 조건 자리에는 CSS 변수를 쓸 수 없어서(var()가 동작하지 않는다) 숫자를 직접 쓴다.
+ * 다른 파일의 @media도 이 두 숫자(1023.98px, 767.98px)만 쓴다. .98은 768px·1024px 정각이 아래 구간에 걸리지 않게 하려는 것
+ */
+
+/* 태블릿 이하 (손가락으로 누르는 화면) */
+@media (max-width: 1023.98px) {
+  :root {
+    --content-pad-y: 32px;
+    --content-pad-x: 28px;
+    --tap-min: 44px;          /* 손가락으로 정확히 누를 수 있는 최소 크기 (Apple 권장 44pt) */
+    --input-font-size: 16px;  /* 아이폰 Safari는 16px 미만 입력칸을 누르면 화면을 확대해 버린다 */
+  }
+}
+
+/* 폰 */
+@media (max-width: 767.98px) {
+  :root {
+    --content-pad-y: 20px;
+    --content-pad-x: 16px;
+  }
+}
+

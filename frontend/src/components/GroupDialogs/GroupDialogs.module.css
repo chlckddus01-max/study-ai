@@ -28,6 +28,7 @@
   border-radius: var(--radius);
   background: var(--bg-subtle);
   font: inherit;
+  font-size: var(--input-font-size); /* 폰·태블릿 16px (아이폰 Safari 확대 방지) */
   color: var(--ink);
 }
 
@@ -94,4 +95,11 @@
 .submit:disabled {
   background: var(--disabled);
   cursor: default;
+}
+
+/* 폰: 취소/확인 버튼이 좁아지지 않게 같은 폭으로 */
+@media (max-width: 767.98px) {
+  .actions > button {
+    flex: 1;
+  }
 }

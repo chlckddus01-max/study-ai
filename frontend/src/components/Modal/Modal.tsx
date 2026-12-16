@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import styles from './Modal.module.css'
 
 type ModalProps = {
@@ -20,7 +21,9 @@ function Modal({ title, onClose, children }: ModalProps) {
     return () => window.removeEventListener('keydown', handleKey)
   }, [onClose])
 
-  return (
+  // createPortal(내용, 위치): 컴포넌트 트리 안에서 쓰지만, 실제 화면 요소는 <body> 바로 아래에 붙인다.
+  // 폰의 서랍 메뉴(움직이는 transform이 걸린 상자) 안에서 창을 열어도, 서랍 크기에 갇히지 않고 화면 전체를 덮게 하려는 것
+  return createPortal(
     // 바깥 배경을 누르면 닫는다. 창 안을 누른 것은 e.target이 배경이 아니므로 닫히지 않는다
     <div className={styles.backdrop} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="modal-title">
@@ -34,7 +37,8 @@ function Modal({ title, onClose, children }: ModalProps) {
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

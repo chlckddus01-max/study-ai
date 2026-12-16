@@ -36,7 +36,16 @@ a {
 }
 
 button {
+  min-width: var(--tap-min); /* 태블릿·폰에서 44px (tokens.css). 데스크톱은 0이라 원래 크기 */
+  min-height: var(--tap-min);
   font: inherit;
   color: inherit;
   cursor: pointer;
+}
+
+/* 입력칸 글자 크기: 폰·태블릿 16px (아이폰 Safari 자동 확대 방지). 각 화면의 입력칸 클래스도 이 변수를 쓴다 */
+input,
+textarea,
+select {
+  font-size: var(--input-font-size);
 }
