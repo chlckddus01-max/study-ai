@@ -107,3 +107,11 @@
   font-size: 13px;
   color: var(--ink);
 }
+
+/* 폰: 탭으로 나뉘므로 왼쪽 구분선 없이, 여백을 줄인다 */
+@media (max-width: 767.98px) {
+  .panel {
+    padding: 16px;
+    border-left: none;
+  }
+}

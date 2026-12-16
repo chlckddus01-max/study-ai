@@ -70,6 +70,7 @@
 }
 
 .sourceChip {
+  min-height: var(--tap-min); /* 폰·태블릿 44px (출처 칩도 누르는 버튼) */
   padding: 2px 8px;
   border: 1px solid var(--accent-border);
   border-radius: var(--radius-sm);
@@ -112,7 +113,7 @@
   padding: 4px 6px;
   background: transparent;
   font: inherit;
-  font-size: 14px;
+  font-size: var(--input-font-size); /* 폰·태블릿 16px (아이폰 Safari 확대 방지) */
   color: var(--ink);
 }
 
@@ -153,4 +154,35 @@
   font-size: 13px;
   line-height: 1.7;
   color: var(--muted);
+}
+
+/* ── 폰: PDF와 탭으로 나뉘므로 왼쪽 구분선이 필요 없고, 여백을 줄인다 ── */
+@media (max-width: 767.98px) {
+  .chat {
+    border-left: none;
+  }
+
+  .messages {
+    padding: 16px;
+  }
+
+  .sourceChip {
+    padding: 2px 12px;
+  }
+
+  /* 입력창은 채팅 칸의 맨 아래(flex 마지막 칸)에 붙어 있다.
+     페이지 높이가 100dvh라서 키보드가 올라와 보이는 높이가 줄면 입력창도 함께 위로 올라온다 */
+  .inputArea {
+    padding: 8px 12px 10px;
+    background: var(--bg);
+  }
+
+  .inputBox {
+    align-items: center;
+  }
+
+  /* 폰 키보드에는 Shift+Enter가 없어 안내가 맞지 않고, 한 줄이라도 자리를 아낀다 */
+  .hint {
+    display: none;
+  }
 }

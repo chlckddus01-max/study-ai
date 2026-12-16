@@ -9,6 +9,15 @@ import PdfViewer from './PdfViewer'
 import SummaryPanel from './SummaryPanel'
 import styles from './DocumentDetailPage.module.css'
 
+type Tab = 'pdf' | 'chat' | 'summary'
+
+// 폰 탭 버튼 (순서대로)
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'pdf', label: 'PDF' },
+  { id: 'chat', label: '채팅' },
+  { id: 'summary', label: '요약' },
+]
+
 // SCR-002 문서 상세 + 채팅 (DESIGN.md 6절, 경로 /documents/:documentId)
 // 왼쪽 메뉴 없이 상단 바 + 왼쪽 PDF 뷰어 + 오른쪽 채팅.
 // PdfViewer와 ChatPanel은 형제라서 서로 직접 말을 못 한다 → 둘이 함께 쓰는 값(지금 페이지)은 부모인 여기서 들고 있는다.
@@ -33,8 +42,12 @@ function DocumentDetailPage() {
   // "퀴즈 만들기" 창이 열려 있는지
   const [isQuizDialogOpen, setIsQuizDialogOpen] = useState(false)
 
-  // ── 오른쪽 영역: 채팅 / 요약 중 무엇을 보여 줄지 ──
-  const [sidePanel, setSidePanel] = useState<'chat' | 'summary'>('chat')
+  // ── 지금 보고 있는 탭: PDF / 채팅 / 요약 ──
+  // 폰(768px 미만): 화면이 좁아 하나만 보여 준다 → 이 값이 어느 칸을 보일지 정한다 (아래 탭 버튼)
+  // 데스크톱·태블릿: PDF는 늘 왼쪽에 보이고, 이 값은 오른쪽에 채팅과 요약 중 무엇을 둘지만 정한다
+  // ?page=N으로 들어왔으면(퀴즈 결과의 "근거 N쪽 보기") 폰에서도 PDF부터 보여 준다
+  const [tab, setTab] = useState<Tab>(startPage > 1 ? 'pdf' : 'chat')
+  const sidePanel = tab === 'summary' ? 'summary' : 'chat' // 오른쪽 영역에 무엇을 둘지 (tab에서 계산)
   // 요약 데이터와 상태. 한 번 받아 오면 여기 남아 있어서, 채팅↔요약을 오가도 다시 요청하지 않는다.
   const [summary, setSummary] = useState<DocumentSummary | null>(null)
   const [isSummaryLoading, setIsSummaryLoading] = useState(false)
@@ -54,22 +67,25 @@ function DocumentDetailPage() {
     }
   }
 
-  // "요약 보기" ↔ "채팅 보기" 전환. 요약은 처음 열 때만 요청한다 (실패했으면 "다시 시도"로)
-  function toggleSummary() {
-    if (sidePanel === 'summary') {
-      setSidePanel('chat')
-      return
-    }
-    setSidePanel('summary')
-    if (!summary && !isSummaryLoading && !summaryError) {
+  // 탭 바꾸기. 요약은 처음 열 때만 요청한다 (실패했으면 "다시 시도"로)
+  function selectTab(next: Tab) {
+    setTab(next)
+    if (next === 'summary' && !summary && !isSummaryLoading && !summaryError) {
       loadSummary()
     }
   }
 
-  // ChatPanel에 넘겨줄 함수: "출처 N쪽이 눌렸다"는 신호를 받아 부모의 state를 바꾼다
+  // 데스크톱 상단 바의 "요약 보기" ↔ "채팅 보기" 버튼
+  function toggleSummary() {
+    selectTab(sidePanel === 'summary' ? 'chat' : 'summary')
+  }
+
+  // ChatPanel에 넘겨줄 함수: "출처 N쪽이 눌렸다"는 신호를 받아 부모의 state를 바꾼다.
+  // 폰에서는 채팅 탭을 보고 있으므로 PDF 탭으로 바꿔 그 페이지를 보여 준다 (데스크톱은 PDF가 이미 옆에 있어서 그대로)
   function handleSourceClick(sourcePage: number) {
     setPage(sourcePage)
     setHighlightKey((k) => k + 1)
+    setTab('pdf')
   }
 
   useEffect(() => {
@@ -106,17 +122,21 @@ function DocumentDetailPage() {
       {/* 1. 상단 바 */}
       <header className={styles.topBar}>
         {/* 데이터가 오기 전에는 doc이 null → 뒤로가기는 메인으로 */}
-        <Link to={doc ? `/groups/${doc.groupId}/documents` : '/'} className={styles.back}>
-          ← {doc?.groupName}
+        <Link
+          to={doc ? `/groups/${doc.groupId}/documents` : '/'}
+          className={styles.back}
+          aria-label={doc ? `${doc.groupName}으로 돌아가기` : '메인으로 돌아가기'}
+        >
+          {/* 폰에서는 화살표만 보이고 그룹 이름은 숨긴다 (문서 제목 자리를 넓게) */}
+          ← <span className={styles.backLabel}>{doc?.groupName}</span>
         </Link>
         <h1 className={styles.docTitle}>{doc?.fileName}</h1>
         <div className={styles.actions}>
           {/* 요약을 보고 있을 때는 버튼이 "채팅 보기"로 바뀌고 눌린 모양(activeButton)이 된다 */}
+          {/* 폰에서는 이 버튼 대신 아래 "요약" 탭을 쓰므로 CSS로 숨긴다 (summaryToggle) */}
           <button
             type="button"
-            className={
-              sidePanel === 'summary' ? `${styles.actionButton} ${styles.activeButton}` : styles.actionButton
-            }
+            className={`${styles.actionButton} ${styles.summaryToggle} ${sidePanel === 'summary' ? styles.activeButton : ''}`}
             onClick={toggleSummary}
             disabled={!doc}
           >
@@ -133,23 +153,42 @@ function DocumentDetailPage() {
         </div>
       </header>
 
+      {/* 폰에서만 보이는 탭 (데스크톱·태블릿은 CSS로 숨김) */}
+      <nav className={styles.mobileTabs} role="tablist" aria-label="보기 전환">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            className={tab === t.id ? `${styles.mobileTab} ${styles.mobileTabActive}` : styles.mobileTab}
+            onClick={() => selectTab(t.id)}
+            disabled={!doc}
+          >
+            {t.label}
+          </button>
+        ))}
+      </nav>
+
+      {/* 칸마다 activePane 클래스가 붙으면 폰에서 그 칸만 보인다. 데스크톱은 클래스와 상관없이 둘 다 보인다.
+          숨긴 칸도 화면에서 없애지 않는다(display: none) → 채팅 대화, PDF 페이지가 탭을 오가도 그대로 남는다 */}
       <div className={styles.body}>
         {/* 2. PDF 뷰어: 부모의 page를 받아서 보여 주고, ‹ › 버튼을 누르면 setPage로 부모 값을 바꾼다 */}
-        {doc ? (
-          <PdfViewer
-            fileUrl={doc.fileUrl}
-            page={page}
-            onPageChange={setPage}
-            highlightKey={highlightKey}
-          />
-        ) : (
-          <div />
-        )}
+        <div className={tab === 'pdf' ? `${styles.pdfPane} ${styles.activePane}` : styles.pdfPane}>
+          {doc && (
+            <PdfViewer
+              fileUrl={doc.fileUrl}
+              page={page}
+              onPageChange={setPage}
+              highlightKey={highlightKey}
+            />
+          )}
+        </div>
 
         {/* 3. 오른쪽: 채팅 또는 요약.
             채팅은 화면에서 숨기기만 하고(hidden) 없애지 않는다 → 요약을 보고 돌아와도 대화가 그대로 남는다.
             출처 칩을 누르면 handleSourceClick이 불려 부모의 page가 바뀐다 → PdfViewer가 다시 그려진다 */}
-        <div className={styles.side}>
+        <div className={tab !== 'pdf' ? `${styles.side} ${styles.activePane}` : styles.side}>
           <div className={styles.sidePane} hidden={sidePanel !== 'chat'}>
             <ChatPanel documentId={id} onSourceClick={handleSourceClick} />
           </div>

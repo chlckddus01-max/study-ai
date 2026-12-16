@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { Document, Page, pdfjs } from 'react-pdf'
 // PDF 위에 글자 선택 레이어, 링크 레이어를 올리기 위한 react-pdf 기본 CSS
@@ -28,7 +28,8 @@ const PDF_OPTIONS = {
 const MIN_SCALE = 0.5
 const MAX_SCALE = 2
 const SCALE_STEP = 0.25
-const BASE_WIDTH = 560 // 100%일 때 페이지 폭(px)
+const DEFAULT_WIDTH = 560 // 칸 폭을 재기 전(첫 화면)에 쓰는 페이지 폭(px)
+const MAX_FIT_WIDTH = 760 // 넓은 화면에서 100%가 너무 커지지 않게 하는 상한
 
 type PdfViewerProps = {
   fileUrl: string
@@ -42,6 +43,29 @@ function PdfViewer({ fileUrl, page, onPageChange, highlightKey }: PdfViewerProps
   const [numPages, setNumPages] = useState(0)
   // 확대 배율: 이 컴포넌트 안에서만 쓰므로 부모로 올리지 않고 여기 둔다
   const [scale, setScale] = useState(1)
+
+  // ── 칸 폭에 맞추기 ──
+  // react-pdf의 <Page width>는 px 숫자만 받아서, CSS(100%)로는 맞출 수 없다.
+  // 그래서 PDF가 들어갈 칸(canvasArea)의 실제 폭을 재서 숫자로 넘긴다. 100%(scale 1) = 칸 폭에 딱 맞춤.
+  // useRef: 화면 요소(div)를 직접 가리키는 손잡이. 폭을 재려면 실제 요소가 필요하다
+  const areaRef = useRef<HTMLDivElement>(null)
+  const [areaWidth, setAreaWidth] = useState(0)
+
+  useEffect(() => {
+    const area = areaRef.current
+    if (!area) return
+    // ResizeObserver: 요소의 크기가 바뀔 때마다 알려 준다 (창 크기 변경, 폰 회전, 탭 전환 등)
+    const observer = new ResizeObserver((entries) => {
+      const width = entries[0].contentRect.width // 안쪽 여백(padding)을 뺀 폭
+      // 폰에서 다른 탭을 보고 있으면 이 칸이 숨겨져(display: none) 폭이 0이 된다. 그때는 이전 값을 그대로 둔다
+      if (width > 0) setAreaWidth(Math.floor(width))
+    })
+    observer.observe(area)
+    return () => observer.disconnect() // 화면에서 사라질 때 관찰을 멈춘다
+  }, [])
+
+  const fitWidth = areaWidth > 0 ? Math.min(areaWidth, MAX_FIT_WIDTH) : DEFAULT_WIDTH
+  const pageWidth = Math.round(fitWidth * scale)
 
   // PDF 원본도 로그인한 그룹 멤버만 받을 수 있어서, react-pdf가 파일을 받을 때 토큰 헤더를 붙여야 한다.
   // useMemo: 주소나 토큰이 바뀔 때만 새 객체를 만든다.
@@ -140,7 +164,7 @@ function PdfViewer({ fileUrl, page, onPageChange, highlightKey }: PdfViewerProps
       </div>
 
       {/* PDF 본문 (넘치면 이 영역만 스크롤) */}
-      <div className={styles.canvasArea}>
+      <div ref={areaRef} className={styles.canvasArea}>
         <Document
           file={file}
           options={PDF_OPTIONS}
@@ -152,8 +176,8 @@ function PdfViewer({ fileUrl, page, onPageChange, highlightKey }: PdfViewerProps
           <div className={styles.pageWrap}>
             <Page
               pageNumber={currentPage}
-              width={BASE_WIDTH * scale}
-              loading={<div className={styles.pageLoading} style={{ width: BASE_WIDTH * scale }} />}
+              width={pageWidth}
+              loading={<div className={styles.pageLoading} style={{ width: pageWidth }} />}
             />
             {/* 형광펜 표시: key가 바뀌면 React가 이 div를 새로 만든다 → CSS 애니메이션이 처음부터 다시 재생.
                 PDF(Page)는 그대로 두고 위에 얹은 얇은 막만 새로 만들어서 깜박임 없이 강조한다. */}

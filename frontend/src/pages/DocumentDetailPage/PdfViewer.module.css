@@ -26,6 +26,7 @@
 .iconButton {
   width: 28px;
   height: 28px;
+  min-width: var(--tap-min); /* 폰·태블릿에서는 44px */
   display: grid;
   place-items: center;
   border: 1px solid var(--border-strong);
@@ -64,6 +65,7 @@
   background: var(--surface);
   text-align: center;
   font: inherit;
+  font-size: var(--input-font-size); /* 폰에서 16px (아이폰 확대 방지) */
   font-weight: 600;
   color: var(--ink);
 }
@@ -133,4 +135,37 @@
   text-align: center;
   font-size: 13px;
   color: var(--muted);
+}
+
+/* ── 태블릿 이하: 손가락으로 누르기 좋게 도구 막대를 키운다 ── */
+@media (max-width: 1023.98px) {
+  .toolbar {
+    height: auto;
+    min-height: 52px;
+    padding: 4px 12px;
+  }
+
+  .pageInput {
+    width: 48px;
+    height: 36px;
+  }
+}
+
+/* ── 폰: 좌우 여백을 줄여 PDF를 크게 ── */
+@media (max-width: 767.98px) {
+  .toolbar {
+    padding: 4px 8px;
+  }
+
+  .group {
+    gap: 2px;
+  }
+
+  .scaleText {
+    min-width: 40px;
+  }
+
+  .canvasArea {
+    padding: 12px;
+  }
 }
