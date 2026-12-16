@@ -8,6 +8,7 @@ import type { GroupDetail, GroupDocument } from '../../types/api'
 import { formatMonthDot } from '../../utils/date'
 import GroupProgress from './GroupProgress'
 import GroupQuizList from './GroupQuizList'
+import GroupSettingsDialog from './GroupSettingsDialog'
 import styles from './GroupDocumentsPage.module.css'
 
 // 탭 종류. 이 세 문자열 중 하나만 허용하는 유니온 타입 (DocumentStatus와 같은 방식)
@@ -34,6 +35,7 @@ function GroupDocumentsPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
   // 지금 선택된 탭. 데이터가 아니라 "화면 상태"도 useState로 기억한다.
   const [activeTab, setActiveTab] = useState<Tab>('documents')
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false) // "그룹 설정" 창이 열려 있는지
 
   // 업로드 상태
   const [isUploading, setIsUploading] = useState(false)
@@ -161,9 +163,19 @@ function GroupDocumentsPage() {
   return (
     <div className={styles.page}>
       <header>
-        <p className={styles.label}>스터디 그룹</p>
-        {/* group?.name: group이 null이면 에러 대신 undefined → 아무것도 안 그림 (데이터 오기 전) */}
-        <h1 className={styles.title}>{group?.name}</h1>
+        {/* 왼쪽: "스터디 그룹" + 그룹 이름, 오른쪽: 그룹 설정 버튼 */}
+        <div className={styles.headerTop}>
+          <div>
+            <p className={styles.label}>스터디 그룹</p>
+            {/* group?.name: group이 null이면 에러 대신 undefined → 아무것도 안 그림 (데이터 오기 전) */}
+            <h1 className={styles.title}>{group?.name}</h1>
+          </div>
+          {group && (
+            <button type="button" className={styles.settingsButton} onClick={() => setIsSettingsOpen(true)}>
+              그룹 설정
+            </button>
+          )}
+        </div>
         {group?.description && <p className={styles.description}>{group.description}</p>}
         {/* 멤버 수 + 초대 코드 (그룹 정보가 온 뒤에만) */}
         {group && (
@@ -174,6 +186,11 @@ function GroupDocumentsPage() {
           </div>
         )}
       </header>
+
+      {/* 그룹 설정 창: 열려 있을 때만 그린다. 방장 넘기기 등으로 바뀐 그룹 정보는 onChanged로 받아 화면에 반영 */}
+      {isSettingsOpen && group && (
+        <GroupSettingsDialog group={group} onChanged={setGroup} onClose={() => setIsSettingsOpen(false)} />
+      )}
 
       {/* 탭 */}
       <nav className={styles.tabs}>

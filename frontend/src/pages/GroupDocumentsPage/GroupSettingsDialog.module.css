@@ -1,0 +1,158 @@
+/* "그룹 설정" 창. 입력칸·취소/확인 버튼은 GroupDialogs.module.css를 함께 쓴다 */
+
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.section:first-of-type {
+  padding-top: 0;
+  border-top: none;
+}
+
+.sectionTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* 설명 글 + 오른쪽 버튼 한 줄 */
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.help {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.message {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.notice {
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  font-size: 13px;
+  color: var(--done-fg);
+}
+
+.code {
+  font-family: inherit;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: var(--accent);
+}
+
+/* 멤버 목록 */
+.members {
+  display: flex;
+  flex-direction: column;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.member {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.member:last-child {
+  border-bottom: none;
+}
+
+.memberName {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.ownerBadge {
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.me {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.memberActions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* 작은 테두리 버튼 (복사 버튼과 같은 모양) */
+.smallButton {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.smallButton:hover:not(:disabled) {
+  border-color: var(--ink-2);
+  color: var(--ink);
+}
+
+.smallButton:disabled {
+  color: var(--disabled);
+  cursor: default;
+}
+
+.smallDanger {
+  color: var(--failed-fg);
+}
+
+.smallDanger:hover:not(:disabled) {
+  border-color: var(--failed-fg);
+  color: var(--failed-fg);
+}
+
+/* 되돌릴 수 없는 작업 */
+.dangerZone .sectionTitle {
+  color: var(--failed-fg);
+}
+
+.danger {
+  padding: 8px 16px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--failed-fg);
+  font-weight: 600;
+  color: var(--surface);
+}
+
+.danger:disabled {
+  background: var(--disabled);
+  cursor: default;
+}

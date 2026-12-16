@@ -33,6 +33,51 @@ export function joinGroup(inviteCode: string): Promise<GroupDetail> {
   })
 }
 
+// ── 그룹 관리 ──
+// 실패하면 서버 문구로 ApiError를 던진다. 예: 방장이 나가려 하면 409 "방장을 다른 멤버에게 넘긴 뒤 나갈 수 있어요"
+
+// DELETE /api/groups/:groupId/members/me — 그룹 나가기. 성공하면 204(본문 없음)라 apiJson 대신 apiFetch를 쓴다
+export async function leaveGroup(groupId: number): Promise<void> {
+  const res = await apiFetch(`/api/groups/${groupId}/members/me`, { method: 'DELETE' })
+  if (!res.ok) throw await toApiError(res, '그룹에서 나가지 못했어요. 잠시 후 다시 시도해 주세요.')
+}
+
+// POST /api/groups/:groupId/owner — 방장 넘기기 (방장만). 바뀐 그룹 상세(내 역할은 MEMBER)가 온다
+export function transferOwner(groupId: number, userId: number): Promise<GroupDetail> {
+  return apiJson<GroupDetail>(`/api/groups/${groupId}/owner`, {
+    method: 'POST',
+    body: { userId },
+    fallback: '방장을 넘기지 못했어요. 잠시 후 다시 시도해 주세요.',
+  })
+}
+
+// DELETE /api/groups/:groupId/members/:userId — 멤버 내보내기 (방장만).
+// 내보낸 사람이 예전 코드로 다시 들어오지 못하게 서버가 초대 코드도 새로 바꾼다 → 응답의 inviteCode가 새 코드
+export function removeMember(groupId: number, userId: number): Promise<GroupDetail> {
+  return apiJson<GroupDetail>(`/api/groups/${groupId}/members/${userId}`, {
+    method: 'DELETE',
+    fallback: '멤버를 내보내지 못했어요. 잠시 후 다시 시도해 주세요.',
+  })
+}
+
+// POST /api/groups/:groupId/invite-code — 초대 코드 재발급 (방장만). 이전 코드는 바로 쓸 수 없게 된다
+export function reissueInviteCode(groupId: number): Promise<GroupDetail> {
+  return apiJson<GroupDetail>(`/api/groups/${groupId}/invite-code`, {
+    method: 'POST',
+    fallback: '초대 코드를 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.',
+  })
+}
+
+// DELETE /api/groups/:groupId — 그룹 삭제 (방장만). 실수를 막으려고 그룹 이름을 body로 함께 보낸다 (다르면 400)
+export async function deleteGroup(groupId: number, name: string): Promise<void> {
+  const res = await apiFetch(`/api/groups/${groupId}`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name }),
+  })
+  if (!res.ok) throw await toApiError(res, '그룹을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.')
+}
+
 // ── 그룹 문서 ──
 
 // 백엔드가 실제로 보내는 문서 모양 (backend의 DocumentResponse.java와 같다)
