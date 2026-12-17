@@ -7,8 +7,12 @@ import com.studyai.backend.common.NotFoundException;
 import com.studyai.backend.document.DocumentRepository;
 import com.studyai.backend.user.User;
 import com.studyai.backend.user.UserRepository;
+import com.studyai.backend.notification.NotificationEvents.MemberJoined;
+import com.studyai.backend.notification.NotificationEvents.MemberRemoved;
+import com.studyai.backend.notification.NotificationEvents.OwnerAssigned;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +37,7 @@ public class GroupService {
     private final GroupAccess groupAccess;
     private final DemoGroupPolicy demoGroupPolicy;
     private final GroupDeletionRepository deletionRepository;
+    private final ApplicationEventPublisher events; // 알림 이벤트 (트랜잭션이 커밋된 뒤에 처리된다)
 
     /** 그룹 생성 + 만든 사람을 OWNER로 등록. 둘 중 하나만 저장되면 안 되므로 한 트랜잭션 */
     @Transactional
@@ -89,6 +94,7 @@ public class GroupService {
             try {
                 memberRepository.saveAndFlush(GroupMember.of(group, userRepository.getReferenceById(userId),
                         GroupRole.MEMBER));
+                events.publishEvent(new MemberJoined(group.getId(), userId)); // 새로 들어왔을 때만 방장에게
             } catch (DataIntegrityViolationException alreadyJoined) {
                 // 동시에 들어온 다른 요청이 먼저 저장함 → 이미 멤버
             }
@@ -127,6 +133,7 @@ public class GroupService {
         me.changeRole(GroupRole.MEMBER);
         target.changeRole(GroupRole.OWNER);
         me.getGroup().changeOwner(userRepository.getReferenceById(targetUserId));
+        events.publishEvent(new OwnerAssigned(groupId, targetUserId, userId)); // 커밋된 뒤에 새 방장에게 알림
         // @Transactional 안에서 엔티티 값을 바꾸면 끝날 때 UPDATE가 나간다 (변경 감지). save를 부르지 않아도 된다
         return detail(groupId, userId);
     }
@@ -146,6 +153,7 @@ public class GroupService {
                 .orElseThrow(() -> new NotFoundException("이 그룹의 멤버가 아니에요"));
         memberRepository.delete(target);
         me.getGroup().changeInviteCode(newInviteCode());
+        events.publishEvent(new MemberRemoved(groupId, targetUserId, userId)); // 커밋된 뒤에 내보낸 사람에게 알림
         return detail(groupId, userId);
     }
 

@@ -9,8 +9,10 @@ import com.studyai.backend.user.User;
 import com.studyai.backend.user.UserRepository;
 import com.studyai.backend.rag.EmbeddingJobQueue;
 import com.studyai.backend.storage.StorageService;
+import com.studyai.backend.notification.NotificationEvents.DocumentUploaded;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
@@ -49,6 +51,7 @@ public class DocumentService {
     private final GroupAccess groupAccess;
     private final UserRepository userRepository;
     private final StudyGroupRepository groupRepository;
+    private final ApplicationEventPublisher events;
 
     /** 그룹에 PDF 업로드. 그룹 멤버만 (아니면 403) */
     public DocumentResponse upload(Long groupId, Long userId, MultipartFile file) {
@@ -93,6 +96,8 @@ public class DocumentService {
 
         // ④ 임베딩은 백그라운드에서. 실패해도 페이지 텍스트가 남아 있어 임베딩만 다시 할 수 있다
         Document saved = documentRepository.save(doc);
+        // 그룹 멤버들에게 "새 문서" 알림. 저장이 끝난 뒤라 바로 실행되고, 실패해도 업로드는 성공으로 남는다
+        events.publishEvent(new DocumentUploaded(saved.getId(), groupId, userId, saved.getFileName()));
         embeddingJobs.submit(saved.getId());
         return DocumentResponse.from(saved, nickname);
     }

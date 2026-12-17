@@ -4,10 +4,12 @@ import com.studyai.backend.document.Document;
 import com.studyai.backend.document.DocumentPageRepository;
 import com.studyai.backend.document.DocumentRepository;
 import com.studyai.backend.document.DocumentStatus;
+import com.studyai.backend.notification.NotificationEvents.EmbeddingFinished;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.task.SyncTaskExecutor;
 import org.springframework.core.task.TaskExecutor;
@@ -31,11 +33,13 @@ public class EmbeddingJobQueue {
     private final DocumentIndexer indexer;
     private final TaskExecutor executor;
     private final boolean resumeOnStartup;
+    private final ApplicationEventPublisher events; // 끝났을 때 올린 사람에게 알림 (NotificationEventListener)
 
     public EmbeddingJobQueue(DocumentRepository documentRepository,
                              DocumentPageRepository pageRepository,
                              DocumentChunkRepository chunkRepository,
                              DocumentIndexer indexer,
+                             ApplicationEventPublisher events,
                              @Value("${app.rag.async-indexing:true}") boolean async,
                              @Value("${app.rag.resume-on-startup:true}") boolean resumeOnStartup) {
         this.documentRepository = documentRepository;
@@ -43,6 +47,7 @@ public class EmbeddingJobQueue {
         this.chunkRepository = chunkRepository;
         this.indexer = indexer;
         this.resumeOnStartup = resumeOnStartup;
+        this.events = events;
         this.executor = async ? singleThreadExecutor() : new SyncTaskExecutor();
     }
 
@@ -65,6 +70,7 @@ public class EmbeddingJobQueue {
             documentRepository.findById(documentId).ifPresent(doc -> {
                 doc.markFailed("처리 대기 중인 문서가 너무 많아요. 잠시 후 다시 시도해 주세요");
                 documentRepository.save(doc);
+                events.publishEvent(new EmbeddingFinished(documentId, false));
             });
         }
     }
@@ -93,12 +99,15 @@ public class EmbeddingJobQueue {
             return;
         }
         // 재임베딩이 실패해도 이전 조각이 남아 있으면 질문은 가능하다
-        if (success || chunkRepository.countByDocumentId(documentId) > 0) {
+        boolean done = success || chunkRepository.countByDocumentId(documentId) > 0;
+        if (done) {
             doc.markDone();
         } else {
             doc.markFailed(Document.EMBEDDING_FAILED_MESSAGE);
         }
         documentRepository.save(doc);
+        // 저장(커밋)이 끝난 뒤 보낸다. 알림이 실패해도 문서 상태에는 영향이 없다
+        events.publishEvent(new EmbeddingFinished(documentId, done));
     }
 
     /** 임베딩 도중 재시작돼 PROCESSING으로 남은 문서를 다시 큐에 넣는다 */
@@ -116,6 +125,7 @@ public class EmbeddingJobQueue {
             } else {
                 doc.markFailed("처리 중에 서버가 재시작됐어요. PDF를 다시 올려 주세요");
                 documentRepository.save(doc);
+                events.publishEvent(new EmbeddingFinished(doc.getId(), false));
             }
         }
     }

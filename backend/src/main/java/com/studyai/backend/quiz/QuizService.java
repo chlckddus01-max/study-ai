@@ -20,8 +20,10 @@ import com.studyai.backend.rag.DocumentChunkRepository;
 import com.studyai.backend.rag.DocumentChunkRepository.PageText;
 import com.studyai.backend.user.User;
 import com.studyai.backend.user.UserRepository;
+import com.studyai.backend.notification.NotificationEvents.QuizCreated;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -54,13 +56,14 @@ public class QuizService {
     private final QuizAi ai;
     private final QuizHintService hintService;
     private final TransactionTemplate tx;
+    private final ApplicationEventPublisher events;
     private final int minChunkChars;
 
     public QuizService(DocumentChunkRepository chunkRepository, QuizRepository quizRepository,
                        QuizQuestionRepository questionRepository, QuizAttemptRepository attemptRepository,
                        QuizAnswerRepository answerRepository, DocumentAccess documentAccess, GroupAccess groupAccess,
                        UserRepository userRepository, QuizAi ai, QuizHintService hintService,
-                       TransactionTemplate tx, @Value("${app.rag.min-chunk-chars}") int minChunkChars) {
+                       TransactionTemplate tx, ApplicationEventPublisher events, @Value("${app.rag.min-chunk-chars}") int minChunkChars) {
         this.chunkRepository = chunkRepository;
         this.quizRepository = quizRepository;
         this.questionRepository = questionRepository;
@@ -72,6 +75,7 @@ public class QuizService {
         this.ai = ai;
         this.hintService = hintService;
         this.tx = tx;
+        this.events = events;
         this.minChunkChars = minChunkChars;
     }
 
@@ -106,6 +110,8 @@ public class QuizService {
             questionRepository.saveAll(rows);
             return saved;
         });
+        // 그룹 멤버들에게 "새 퀴즈" 알림 (위 트랜잭션은 이미 커밋됨)
+        events.publishEvent(new QuizCreated(quiz.getId(), doc.getId(), userId, count));
         String nickname = userRepository.findById(userId).map(User::getNickname).orElse(null);
         return new QuizSummary(quiz.getId(), doc.getId(), doc.getFileName(), count, quiz.getCreatedAt(),
                 nickname, null, 0);

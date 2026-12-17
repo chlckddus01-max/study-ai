@@ -5,6 +5,7 @@ import com.studyai.backend.document.DocumentPageRepository;
 import com.studyai.backend.document.DocumentRepository;
 import com.studyai.backend.document.DocumentStatus;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.Optional;
 
@@ -25,7 +26,8 @@ class EmbeddingJobQueueTest {
     private final DocumentChunkRepository chunks = mock(DocumentChunkRepository.class);
     private final DocumentIndexer indexer = mock(DocumentIndexer.class);
     private final EmbeddingJobQueue queue = new EmbeddingJobQueue(
-            documents, mock(DocumentPageRepository.class), chunks, indexer, false, false);
+            documents, mock(DocumentPageRepository.class), chunks, indexer, mock(ApplicationEventPublisher.class),
+            false, false);
     private final Document doc = Document.uploaded("a.pdf", 1L, 1L);
 
     @Test
