@@ -132,9 +132,9 @@ export type QuizQuestion = {
   orderNo: number // 1부터
   question: string
   options: string[] // 보기 4개
-  hasHint: boolean // 글 힌트가 있는 문제인지 (예전에 만든 퀴즈는 false → "힌트 보기" 버튼을 숨긴다)
-  hint: string | null // 이번 풀이에서 이미 받은 힌트 (새로고침해도 다시 보이게). 안 받았으면 null
-  removedOptions: number[] | null // 이번 풀이에서 이미 50:50으로 지운 보기 번호. 안 썼으면 null
+  hasHint: boolean // 1단계 글 힌트가 있는 문제인지 (예전에 만든 퀴즈는 false → 바로 2단계 근거 페이지로)
+  hint: string | null // 이번 풀이에서 이미 받은 1단계 글 힌트 (새로고침해도 다시 보이게). 안 받았으면 null
+  hintPage: number | null // 이번 풀이에서 이미 받은 2단계 근거 페이지. 안 받았으면 null
 }
 
 // POST /api/quizzes/:quizId/questions/:questionId/hint
@@ -143,10 +143,10 @@ export type HintResponse = {
   hint: string
 }
 
-// POST /api/quizzes/:quizId/questions/:questionId/fifty-fifty — 지울 오답 보기 번호 2개
-export type FiftyFiftyResponse = {
+// POST /api/quizzes/:quizId/questions/:questionId/source-hint — 2단계: 근거 페이지 번호
+export type SourceHintResponse = {
   questionId: number
-  removedOptions: number[]
+  sourcePage: number
 }
 
 // POST /api/quizzes/:quizId/attempts — 제출하면 오는 채점 결과
@@ -161,15 +161,14 @@ export type QuizResult = {
 
 // "QuizQuestion & { ... }": 문제 정보에 채점 정보를 더한 타입. id 대신 questionId라서 Omit으로 id를 뺐다
 // 힌트 관련 칸(hasHint 등)도 결과에는 없어서 함께 뺀다
-export type QuestionResult = Omit<QuizQuestion, 'id' | 'hasHint' | 'hint' | 'removedOptions'> & {
+export type QuestionResult = Omit<QuizQuestion, 'id' | 'hasHint' | 'hint' | 'hintPage'> & {
   questionId: number
   selectedIndex: number | null // 내가 고른 보기 (안 골랐으면 null)
   answerIndex: number // 정답 보기
   correct: boolean
   explanation: string
   sourcePage: number // 근거 페이지
-  hintUsed: boolean // 이 문제에서 글 힌트를 봤는지 (점수와는 상관없음)
-  fiftyFiftyUsed: boolean // 50:50을 썼는지
+  hintLevel: 0 | 1 | 2 // 받은 힌트 단계: 0 안 씀, 1 글 힌트, 2 근거 페이지까지 (점수와는 상관없음)
 }
 
 // ── 학습 현황 (backend의 stats 패키지) ──
@@ -180,7 +179,7 @@ export type Activity = {
   attemptCount: number // 제출 횟수
   averageScore: number | null
   questionCount: number // AI에게 한 질문 수
-  hintRate: number | null // 푼 문제 중 글 힌트나 50:50을 쓴 비율(%). 푼 문제가 없으면 null
+  hintRate: number | null // 푼 문제 중 힌트를 한 단계라도 받은 비율(%). 푼 문제가 없으면 null
 }
 
 // GET /api/groups/:groupId/stats — 멤버별 학습 현황 (이 그룹 문서로 한 활동만)

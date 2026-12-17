@@ -1,6 +1,6 @@
 // 퀴즈 API 함수. 모두 "문서가 속한 그룹의 멤버"만 쓸 수 있다 (아니면 403 → ApiError)
 import { apiJson } from './client'
-import type { FiftyFiftyResponse, HintResponse, QuizResult, QuizSummary, QuizView } from '../types/api'
+import type { HintResponse, SourceHintResponse, QuizResult, QuizSummary, QuizView } from '../types/api'
 
 // POST /api/documents/:documentId/quizzes — AI가 문제를 만든다 (보통 10~30초). 실패하면 503 + 서버 문구
 export function createQuiz(documentId: number, count: number): Promise<QuizSummary> {
@@ -38,7 +38,7 @@ export function submitQuiz(quizId: number, answers: { questionId: number; select
   })
 }
 
-// POST .../questions/:questionId/hint — 글 힌트. 서버가 "힌트를 봤다"를 기록하고, 제출 결과에 표시한다
+// POST .../questions/:questionId/hint — 1단계 글 힌트. 서버가 "힌트를 봤다"를 기록하고, 제출 결과에 표시한다
 export function fetchHint(quizId: number, questionId: number) {
   return apiJson<HintResponse>(`/api/quizzes/${quizId}/questions/${questionId}/hint`, {
     method: 'POST',
@@ -46,10 +46,10 @@ export function fetchHint(quizId: number, questionId: number) {
   })
 }
 
-// POST .../questions/:questionId/fifty-fifty — 지울 오답 보기 2개. 같은 문제는 몇 번 눌러도 같은 2개
-export function fetchFiftyFifty(quizId: number, questionId: number) {
-  return apiJson<FiftyFiftyResponse>(`/api/quizzes/${quizId}/questions/${questionId}/fifty-fifty`, {
+// POST .../questions/:questionId/source-hint — 2단계 근거 페이지 번호 (힌트가 없는 예전 문제도 쓸 수 있다)
+export function fetchSourceHint(quizId: number, questionId: number) {
+  return apiJson<SourceHintResponse>(`/api/quizzes/${quizId}/questions/${questionId}/source-hint`, {
     method: 'POST',
-    fallback: '50:50을 쓰지 못했어요.',
+    fallback: '근거 페이지를 불러오지 못했어요.',
   })
 }

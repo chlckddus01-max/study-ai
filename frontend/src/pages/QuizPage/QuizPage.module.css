@@ -127,34 +127,23 @@
   color: var(--ink-2);
 }
 
-/* 보기 글: 줄 긋기(50:50)가 번호 동그라미에는 걸리지 않도록 따로 감싼다 */
+/* 보기 글: 번호 동그라미 옆 남은 폭을 채운다 */
 .optionText {
   flex: 1;
 }
 
-/* 50:50으로 지운 보기: 흐리게 + 줄 긋기, 누를 수 없음 */
-.optionRemoved,
-.optionRemoved:hover {
-  border-color: var(--border);
-  background: var(--bg-subtle);
-  color: var(--disabled);
-  cursor: default;
-}
-
-.optionRemoved .optionText {
-  text-decoration: line-through;
-}
-
-.optionRemoved .optionMark {
-  border-color: var(--border);
-  color: var(--disabled);
-}
-
-/* 도움 버튼 줄 (문제 아래) */
+/* 힌트 버튼 줄 (문제 아래) */
 .helpBar {
   display: flex;
-  gap: 8px;
-  margin-top: 16px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+/* 버튼 옆 "다음에 무엇을 알려 주는지" 안내 */
+.helpNote {
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .helpButton {
@@ -195,6 +184,25 @@
   flex-shrink: 0;
   font-weight: 600;
   color: var(--accent);
+}
+
+/* 근거 페이지 줄: 링크가 폰에서 44px로 커져도 "근거" 글자와 가운데가 맞게 */
+.hintBoxSource {
+  align-items: center;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+/* 근거 페이지 링크: 밑줄로 링크임을 보인다 */
+.hintLink {
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.hintLink:hover {
+  color: var(--accent-hover);
 }
 
 .optionSelected .optionMark {
@@ -354,6 +362,7 @@
   font-weight: 600;
 }
 
+/* 힌트를 받은 문제 표시 (결과 화면) */
 .badgeHelp {
   padding: 2px 8px;
   border-radius: var(--radius-sm);
@@ -473,7 +482,8 @@
 /* ── 태블릿 이하: 누르는 영역 44px ── */
 @media (max-width: 1023.98px) {
   .back,
-  .sourceLink {
+  .sourceLink,
+  .hintLink {
     display: inline-flex;
     align-items: center;
     min-height: var(--tap-min);
