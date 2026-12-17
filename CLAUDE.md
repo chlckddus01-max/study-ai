@@ -60,6 +60,7 @@ study-ai/
 - 배포 (2026-12-16): 그룹 관리 반영 (push `df1ef91`, CI 통과, DB 변경 없음). 새 버전 확인: 데모 계정으로 `DELETE /api/groups/1/members/me` → 403 "데모 계정은…"(이전 버전은 404)
 - 완료 (2026-12-16): 반응형. 폰 768px 미만·태블릿 768~1023px(`@media (max-width: 767.98px / 1023.98px)`, 변수 `--content-pad-*`·`--tap-min`·`--input-font-size`). 폰은 AppShell 상단 바 ☰ + Sidebar 서랍, 문서 상세 PDF/채팅/요약 탭(출처 칩 → PDF 탭), PDF 폭은 ResizeObserver, `100dvh`. Modal은 `createPortal`로 body에. 규칙은 DESIGN.md 7절, 설명은 README "반응형"
 - 배포 (2026-12-16): 반응형 반영 (push `602af10`, CI 통과, 프론트만 변경이라 Vercel만 새로 배포). 새 버전 확인: 배포된 JS 번들에 "메뉴 열기", index.html에 `interactive-widget=resizes-content`
+- 완료 (2026-12-17): 퀴즈 힌트. `quiz_questions.hint`(생성 때 한 문장, 정답 보기 문장 포함 시 검사 실패), `POST .../questions/{id}/hint`·`.../fifty-fifty`(씨앗 고정이라 늘 같은 오답 2개), 요청 기록 `quiz_help_usages`(attempt_id null → 제출 때 묶음) → `quiz_answers.hint_used`·`fifty_fifty_used`, 학습 현황 `hintRate`. 힌트 없는 예전 문제는 50:50만. 설명은 README "힌트와 50:50"
 - 다음: 추가 기능 검토
 - git 저장소 초기화 완료 (main 브랜치, 2026-12-03 첫 커밋)
 

@@ -33,8 +33,8 @@
 | 문서 업로드 | PDF(10MB) → 페이지별 텍스트 추출 → 청킹·임베딩은 백그라운드에서, 진행률 표시 |
 | AI 질의응답 (RAG) | 같은 문서에서 비슷한 조각 5개를 찾아 그 내용만 근거로 답변, SSE 스트리밍, 답변 속 "(N쪽)"을 누르면 PDF가 그 쪽으로 이동 |
 | 요약 | 핵심 요약 3~5줄 + 주요 개념. 한 번 만든 요약은 저장해 다시 AI를 부르지 않음 |
-| 퀴즈 | 객관식 자동 생성(AI 응답 검사 후 1회 재시도), 한 문제씩 풀기, 서버 채점, 해설과 근거 페이지, 다시 풀기 |
-| 학습 현황 | 그룹 멤버별 푼 퀴즈·평균 점수·질문 수(전체/최근 7일), 내 오답 노트, 메인 화면 이번 주 요약 |
+| 퀴즈 | 객관식 자동 생성(AI 응답 검사 후 1회 재시도), 한 문제씩 풀기, 힌트·50:50(서버가 사용 기록), 서버 채점, 해설과 근거 페이지, 다시 풀기 |
+| 학습 현황 | 그룹 멤버별 푼 퀴즈·평균 점수·힌트 사용률·질문 수(전체/최근 7일), 내 오답 노트, 메인 화면 이번 주 요약 |
 | 반응형 | 폰(768px 미만)은 ☰ 서랍 메뉴, 문서 상세는 PDF/채팅/요약 탭(출처를 누르면 PDF 탭의 그 쪽으로). 누르는 영역 44px, 입력칸 16px |
 
 ## 기술 스택과 선택 이유
@@ -266,6 +266,8 @@ BACKEND_URL=http://localhost:8081 npx vite --port 5180 --strictPort
 | GET | `/api/documents/{id}/quizzes` | 위 모양의 목록 (최신순) | 이 문서의 퀴즈, 내 최고 점수(안 풀었으면 null)·푼 횟수 |
 | GET | `/api/groups/{groupId}/quizzes` | 위 모양의 목록 | 그룹의 모든 문서 퀴즈 (그룹 화면 "퀴즈" 탭) |
 | GET | `/api/quizzes/{quizId}` | `{id, documentId, documentName, questionCount, questions: [{id, orderNo, question, options}]}` | 문제와 보기. **정답·해설·근거 페이지는 없다** |
+| POST | `/api/quizzes/{quizId}/questions/{questionId}/hint` | `{questionId, hint}` | 한 문장 글 힌트. 힌트 없는 예전 문제는 404. 요청 기록을 남겨 제출에 표시 |
+| POST | `/api/quizzes/{quizId}/questions/{questionId}/fifty-fifty` | `{questionId, removedOptions: [0~3 두 개]}` | 지울 오답 2개. 같은 사람·문제면 늘 같은 2개 |
 | POST | `/api/quizzes/{quizId}/attempts` | `201 {attemptId, score, total, results: [{questionId, selectedIndex, answerIndex, correct, explanation, sourcePage, ...}]}` | 제출 `{answers: [{questionId, selectedIndex}]}` (안 고른 문제는 null → 오답). 여러 번 제출 가능 |
 | GET | `/api/groups/{groupId}/stats` | `{groupId, recentSince, members: [{userId, nickname, role, me, total, recent, lastActivityAt}]}` | 그룹 멤버별 학습 현황. `total`/`recent`(최근 7일) = `{quizCount, attemptCount, averageScore, questionCount}`. 멤버만 |
 | GET | `/api/me/wrong-answers?groupId=` | `[{questionId, quizId, documentId, documentName, groupName, question, options, selectedIndex, answerIndex, explanation, sourcePage, answeredAt}]` | 내 오답 노트 (최근순 50개, 같은 문제는 가장 최근에 틀린 것 하나). `groupId`는 선택 |
@@ -432,8 +434,18 @@ docker compose down      # 종료 (-v: 데이터 볼륨까지 삭제)
 - 테스트(`QuizPlayApiTest.viewHasNoAnswersBeforeSubmitting`)로 응답에 `answerIndex`·`explanation`·`sourcePage`가 없음을 확인한다
 - 점수도 서버가 계산해서 저장하므로, 요청을 조작해 점수를 바꿀 수 없다
 
+### 힌트와 50:50
+- 생성할 때 문제마다 **한 문장 힌트**도 함께 받는다. 검사(`QuizDraftValidator`)에 "힌트가 비어 있으면", "힌트에 정답 보기 문장이 그대로 들어 있으면(띄어쓰기·마침표·대소문자 무시)" 실패를 더해, 걸리면 이유를 붙여 다시 요청한다. 힌트 때문에 AI를 더 부르지 않는다
+- **50:50**은 AI 없이 저장된 정답으로 오답 2개를 고른다. 요청마다 무작위로 고르면 두 번 눌러 지워진 보기를 합쳐 정답을 알아낼 수 있으므로(오답 3개 중 2개씩 두 번 → 3개 전부), `Random(문제 id, 사용자 id)` 씨앗으로 **늘 같은 2개**를 돌려준다
+- 힌트 기능 전에 만든 퀴즈는 `hint`가 null → 화면은 "힌트 보기"를 숨기고 50:50만. 예전 문제의 힌트를 AI로 새로 만들지 않는다
+- **힌트를 퀴즈 조회 응답에 넣지 않고 따로 받는 이유**
+  1. **누가 힌트를 봤는지 서버가 알아야 한다.** 조회 응답에 넣어 두면 화면에서 숨겨 놔도 이미 브라우저에 와 있어, 서버는 실제로 누가 펼쳐 봤는지 알 수 없다. 버튼을 누를 때 요청을 받으면 그 순간을 서버가 `quiz_help_usages`에 기록하고, 제출할 때 그 기록으로 `quiz_answers.hint_used`를 채운다 (화면이 보내는 "힌트 썼음" 값을 믿지 않는다 — 채점과 같은 원칙)
+  2. **50:50 결과는 정답의 일부다.** 지울 오답을 미리 내려주면 개발자 도구에서 남은 두 보기 중 정답 후보가 보이고, 힌트도 정답 쪽을 가리키는 정보다. "정답은 제출 전에 내려주지 않는다"를 지키려면 도움도 요청한 문제·요청한 사람에게만 준다
+  3. 대부분은 힌트 없이 푸니, 쓰지 않을 텍스트를 매번 보내지 않는다
+- 기록: 제출 전에 받은 도움은 `quiz_help_usages`에 `attempt_id = null`로 쌓이고, 제출하면 그 제출에 묶인다. 그래서 새로고침해도 받은 힌트가 다시 보이고(조회 응답이 "이번 풀이에서 이미 받은 것"만 채워 줌), 다시 풀기에서는 처음부터 다시 쓸 수 있다. 점수는 그대로이고 결과 화면에 "힌트 사용"·"50:50 사용"을 표시한다
+
 ### 기록
-- `quiz_attempts`(제출 1번 = 1줄, 점수) + `quiz_answers`(문제별 내 답, 맞았는지) → 다시 풀 수 있고, 목록의 "내 최고 점수"는 `GROUP BY`로 한 번에 구한다. 오답(`correct = false`)은 Phase 4 오답 노트에서 쓴다
+- `quiz_attempts`(제출 1번 = 1줄, 점수) + `quiz_answers`(문제별 내 답, 맞았는지, 힌트·50:50 사용) → 다시 풀 수 있고, 목록의 "내 최고 점수"는 `GROUP BY`로 한 번에 구한다. 오답(`correct = false`)은 Phase 4 오답 노트에서 쓴다
 
 ## 학습 현황
 
@@ -441,7 +453,7 @@ docker compose down      # 종료 (-v: 데이터 볼륨까지 삭제)
 - 집계 쿼리는 `COUNT`, `AVG`, `FILTER (WHERE ...)`, `DISTINCT ON`처럼 SQL 기능을 많이 써서 JPQL 대신 `NamedParameterJdbcTemplate`으로 SQL을 그대로 썼다 (`StatsQueryRepository`)
   - `FILTER`: 같은 묶음에서 조건에 맞는 줄만 따로 센다 → 전체 값과 최근 7일 값을 쿼리 한 번에
   - `DISTINCT ON (문제 id)`: 같은 문제를 여러 번 틀렸으면 가장 최근 것 하나만 → 오답 노트가 중복으로 쌓이지 않는다
-- 그룹 현황은 **그 그룹 문서로 한 활동만** 센다. 평균 점수는 제출할 때마다의 정답률(맞힌 수 / 문제 수)의 평균
+- 그룹 현황은 **그 그룹 문서로 한 활동만** 센다. 평균 점수는 제출할 때마다의 정답률(맞힌 수 / 문제 수)의 평균. 힌트 사용률은 제출한 문제(`quiz_answers` 한 줄) 중 글 힌트나 50:50을 쓴 비율
 - "이번 주"는 사용자 기준인 **한국 시간 월요일 0시**부터. 서버(Render)는 UTC로 돌기 때문에, 한국 시간 월요일 0시를 서버 시간대로 바꿔 DB 값과 비교한다
 
 ## 반응형 (폰·태블릿)
