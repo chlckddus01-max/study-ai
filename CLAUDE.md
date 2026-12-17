@@ -64,6 +64,7 @@ study-ai/
 - 주의: enum 칸은 Hibernate가 CHECK 제약을 만들고 ddl-auto가 고치지 않는다 → 값이 늘 수 있는 칸은 숫자나 문자열(비 enum)로. 운영 DB에 안 쓰는 것: `quiz_help_usages` 표, `quiz_answers.hint_used`·`fifty_fifty_used` (50:50 버전 잔재, 기본값 false라 무해)
 - 배포 (2026-12-17): 퀴즈 힌트 반영 (push `a4cb164`, CI 통과). 운영 DB에 ddl-auto가 `quiz_questions.hint`·`quiz_answers.hint_used/fifty_fifty_used`·`quiz_help_usages` 추가. 새 버전 확인: `GET /api/groups/1/stats` 응답에 `hintRate`, 기존 퀴즈 3·4는 `hasHint: false`(50:50만)
 - 배포 (2026-12-17): 두 단계 힌트 반영 (push `bdc43d0`, CI 통과). 운영 DB에 ddl-auto가 `quiz_answers.hint_level`·`quiz_hint_requests` 추가. 새 버전 확인: `GET /api/quizzes/3` 문제에 `hintPage`(이전 버전은 `removedOptions`), 프론트 번들에 "source-hint"
+- 배포 (2026-12-17): 근거 PDF를 퀴즈 화면 왼쪽 칸/바텀 시트로 (push `9068522`, CI 통과, 프론트만). 새 버전 확인: 번들에 "PDF 닫기"
 - 다음: 추가 기능 검토
 - git 저장소 초기화 완료 (main 브랜치, 2026-12-03 첫 커밋)
 
