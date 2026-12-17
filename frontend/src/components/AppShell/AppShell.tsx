@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, Outlet } from 'react-router'
+import { useUnreadPolling } from '../../hooks/useUnreadPolling'
 import { useGroupStore } from '../../stores/groupStore'
+import NotificationBell from '../NotificationBell/NotificationBell'
 import Sidebar from '../Sidebar/Sidebar'
 import styles from './AppShell.module.css'
 
@@ -15,6 +17,9 @@ function AppShell() {
   useEffect(() => {
     loadGroups()
   }, [loadGroups])
+
+  // 안 읽은 알림 개수를 60초마다 확인 (탭이 보일 때만). 로그인한 화면은 모두 이 레이아웃 안이라 여기서 한 번만 켠다
+  useUnreadPolling()
 
   // 서랍이 열려 있을 때만 Esc 키로 닫기 (Modal과 같은 방식)
   useEffect(() => {
@@ -44,6 +49,10 @@ function AppShell() {
         <Link to="/" className={styles.logo}>
           study<span className={styles.logoDot}>·</span>ai
         </Link>
+        {/* 폰: 종은 상단 바 오른쪽 끝 */}
+        <span className={styles.barEnd}>
+          <NotificationBell />
+        </span>
       </header>
 
       {/* 서랍이 열려 있을 때 뒤를 어둡게 덮는 막. 누르면 닫힌다 */}

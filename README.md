@@ -35,6 +35,7 @@
 | 요약 | 핵심 요약 3~5줄 + 주요 개념. 한 번 만든 요약은 저장해 다시 AI를 부르지 않음 |
 | 퀴즈 | 객관식 자동 생성(AI 응답 검사 후 1회 재시도), 한 문제씩 풀기, 두 단계 힌트(글 → 근거 페이지, 서버가 사용 기록), 서버 채점, 해설과 근거 페이지, 다시 풀기 |
 | 학습 현황 | 그룹 멤버별 푼 퀴즈·평균 점수·힌트 사용률·질문 수(전체/최근 7일), 내 오답 노트, 메인 화면 이번 주 요약 |
+| 알림 | 새 문서·새 퀴즈(그룹 멤버), 문서 준비 완료·실패(올린 사람), 새 멤버(방장), 방장 됨·내보내짐(당사자). 종 아이콘 배지는 60초 폴링(탭이 보일 때만), 30일 지나면 자동 삭제 |
 | 반응형 | 폰(768px 미만)은 ☰ 서랍 메뉴, 문서 상세는 PDF/채팅/요약 탭(출처를 누르면 PDF 탭의 그 쪽으로). 누르는 영역 44px, 입력칸 16px |
 
 ## 기술 스택과 선택 이유
@@ -146,6 +147,7 @@ AI 호출과 토큰 모두 **87.5% 감소**. Gemini 무료 등급은 분당 요�
 - **S3 저장소:** PDF 원본을 DB 대신 S3에 (`StorageService` 구현체 추가)
 - **작업 큐:** 임베딩 큐가 서버 메모리 안에 있어, 서버가 여러 대가 되면 Redis 큐로
 - **캐시:** 학습 현황은 볼 때마다 집계한다. 데이터가 늘면 요약 테이블이나 Redis 캐시
+- **실시간 알림:** 지금은 60초마다 묻는 폴링이다. SSE 또는 웹 푸시로 생기는 즉시 보내기 (서버가 여러 대면 Redis Pub/Sub로 연결을 나눠 가진 서버에 전달)
 - 비밀번호 변경, 오답 노트에서 다시 맞힌 문제 숨기기
 
 ---
@@ -272,6 +274,10 @@ BACKEND_URL=http://localhost:8081 npx vite --port 5180 --strictPort
 | GET | `/api/groups/{groupId}/stats` | `{groupId, recentSince, members: [{userId, nickname, role, me, total, recent, lastActivityAt}]}` | 그룹 멤버별 학습 현황. `total`/`recent`(최근 7일) = `{quizCount, attemptCount, averageScore, questionCount}`. 멤버만 |
 | GET | `/api/me/wrong-answers?groupId=` | `[{questionId, quizId, documentId, documentName, groupName, question, options, selectedIndex, answerIndex, explanation, sourcePage, answeredAt}]` | 내 오답 노트 (최근순 50개, 같은 문제는 가장 최근에 틀린 것 하나). `groupId`는 선택 |
 | GET | `/api/me/weekly` | `{weekStart, quizCount, attemptCount, averageScore, wrongCount, questionCount}` | 메인 화면 이번 주 요약 (한국 시간 월요일 0시부터) |
+| GET | `/api/notifications?cursor=` | `{items: [{id, type, title, body, link, read, createdAt}], nextCursor}` | 내 알림 최신순 20개. 다음 페이지는 `cursor=nextCursor` (마지막이면 null) |
+| GET | `/api/notifications/unread-count` | `{count}` | 안 읽은 개수 (종 배지, 60초마다) |
+| POST | `/api/notifications/{id}/read` | 알림 | 읽음 처리. 남의 알림은 404 |
+| POST | `/api/notifications/read-all` | `{updated}` | 모두 읽음 (UPDATE 한 번) |
 | POST | `/api/documents/{id}/embeddings` | 문서 (PROCESSING) | 임베딩 다시 하기 ("다시 시도" 버튼). 처리 중이거나 글자 없는 문서는 400 |
 | POST | `/api/admin/embeddings/backfill` | `{"queued":[16,54]}` | RAG 이전에 올린 문서(조각 없음)를 한꺼번에 임베딩. **관리자만**(`ADMIN_EMAILS`) |
 | GET | `/api/admin/ai-usage` | `{summary: {...}, quiz: {...}}` 각각 `{generated, measured, aiCalls, inputTokens, outputTokens, avgGenerationMs, reused, savedCalls, savedTokens}` | 요약·퀴즈를 만드는 데 쓴 AI 비용과 재사용으로 아낀 호출·토큰. **관리자만** |
@@ -462,6 +468,36 @@ docker compose down      # 종료 (-v: 데이터 볼륨까지 삭제)
   - `DISTINCT ON (문제 id)`: 같은 문제를 여러 번 틀렸으면 가장 최근 것 하나만 → 오답 노트가 중복으로 쌓이지 않는다
 - 그룹 현황은 **그 그룹 문서로 한 활동만** 센다. 평균 점수는 제출할 때마다의 정답률(맞힌 수 / 문제 수)의 평균. 힌트 사용률은 제출한 문제(`quiz_answers` 한 줄) 중 힌트를 한 단계라도 받은 비율(`hint_level > 0`)
 - "이번 주"는 사용자 기준인 **한국 시간 월요일 0시**부터. 서버(Render)는 UTC로 돌기 때문에, 한국 시간 월요일 0시를 서버 시간대로 바꿔 DB 값과 비교한다
+
+## 알림
+
+| 언제 | 누구에게 | 누르면 |
+| --- | --- | --- |
+| 그룹에 새 문서 업로드 | 올린 사람을 뺀 그룹 멤버 | 문서 화면 |
+| 문서 임베딩 완료 / 실패 | 올린 사람 | 문서 화면 |
+| 새 퀴즈 생성 | 만든 사람을 뺀 그룹 멤버 | 퀴즈 화면 |
+| 새 멤버 참여 | 방장 (방장 본인이 들어온 경우 제외) | 그룹 화면 |
+| 방장이 됨 / 그룹에서 내보내짐 | 당사자 | 그룹 화면 / 메인 (더는 그룹에 못 들어가므로) |
+
+- **커밋된 뒤에 저장**: 각 서비스는 "일이 일어났다"는 이벤트만 보내고(`ApplicationEventPublisher`), `NotificationEventListener`가 `@TransactionalEventListener`(기본 AFTER_COMMIT)로 받는다. 원래 작업이 롤백되면 알림도 생기지 않는다 (방장 넘기기가 취소됐는데 "방장이 됐어요"가 오면 안 되므로). 트랜잭션 밖에서 보낸 이벤트(업로드·임베딩은 저장이 이미 끝난 뒤 보냄)는 `fallbackExecution = true`로 바로 처리
+  - 커밋 뒤 단계에서는 원래 트랜잭션에 더 쓸 수 없어서 알림 저장은 `REQUIRES_NEW`로 새 트랜잭션
+  - 알림 저장이 실패해도(DB 오류 등) 리스너가 예외를 잡아 로그만 남긴다 → 업로드·퀴즈 생성 등 원래 요청은 성공 그대로
+  - 문서·그룹·퀴즈 코드는 알림을 몰라도 된다 (누구에게 어떤 문구로 보낼지는 리스너 한 곳에)
+- **`type`은 enum 칸이 아니라 문자열**: Hibernate가 enum 칸에 CHECK 제약을 만들고 ddl-auto가 고치지 않아, 알림 종류를 늘리면 저장이 거부된다 (힌트 기능에서 겪은 문제)
+- **커서 페이징**: `WHERE user_id = ? AND id < 커서 ORDER BY id DESC LIMIT 21`. OFFSET과 달리 그사이 새 알림이 생겨도 다음 페이지가 밀려 같은 알림이 두 번 나오지 않고, 뒤 페이지도 앞을 세어 건너뛰지 않는다. 21개를 읽어 다음 페이지가 있는지 안다
+- **시간대**: `createdAt`은 `+00:00`처럼 시간대를 붙여 보낸다. 운영 서버는 UTC라 시간대 없이 보내면 브라우저가 한국 시간으로 읽어 새 알림이 "9시간 전"으로 보인다
+- **30일 지난 알림 삭제**: `@Scheduled(cron = "0 0 4 * * *", zone = "Asia/Seoul")` + 서버 시작 때 한 번. Render 무료 서버는 15분간 요청이 없으면 잠들어 새벽 4시를 놓칠 수 있어서, 깨어날 때(= 재시작)도 지운다
+
+### 폴링과 SSE
+
+- **폴링**: 브라우저가 정해진 간격(60초)마다 "안 읽은 거 몇 개야?"를 묻는다. 평범한 HTTP 요청이라 서버는 아무것도 기억하지 않는다. 대신 알림이 최대 60초 늦게 보이고, 새 알림이 없어도 요청이 간다
+- **SSE(Server-Sent Events)**: 브라우저가 연결을 하나 열어 두고, 서버가 알림이 생기는 순간 그 연결로 밀어 준다. 바로 보이지만 서버가 사용자마다 열린 연결을 들고 있어야 한다
+- **폴링을 고른 이유**
+  - 알림은 몇 초 늦어도 되는 정보다 (채팅처럼 즉시 주고받는 게 아님). 60초 지연이 사용성에 큰 문제가 없다
+  - 무료 서버(512MB, 1대)에 사용자마다 연결을 붙잡아 두지 않아도 된다. Render 무료 서버는 요청이 없으면 잠드는데, SSE 연결은 끊김·재연결 처리가 따로 필요하다
+  - 서버가 여러 대가 되면 SSE는 "이 사용자의 연결을 가진 서버"를 찾아 전달해야 한다(Redis Pub/Sub 등). 폴링은 어느 서버가 받아도 DB에서 세면 된다
+  - 요청 부담을 줄이려고 개수만 묻는 가벼운 API(`COUNT`, `(user_id, is_read)` 인덱스)로 하고, **탭이 화면에 보일 때만** 묻는다(`visibilitychange`). 다른 탭을 보는 동안은 멈추고, 돌아오면 바로 한 번 묻는다
+  - 이벤트를 받는 쪽(리스너)과 저장이 이미 분리돼 있어서, 나중에 SSE로 바꿀 때 리스너에서 "열린 연결에 보내기"만 더하면 된다
 
 ## 반응형 (폰·태블릿)
 

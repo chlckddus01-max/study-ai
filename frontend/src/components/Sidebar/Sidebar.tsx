@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { NavLink } from 'react-router'
 import { useAuthStore } from '../../stores/authStore'
 import { useGroupStore } from '../../stores/groupStore'
+import { useNotificationStore } from '../../stores/notificationStore'
+import NotificationBell from '../NotificationBell/NotificationBell'
 import CreateGroupDialog from '../GroupDialogs/CreateGroupDialog'
 import JoinGroupDialog from '../GroupDialogs/JoinGroupDialog'
 import styles from './Sidebar.module.css'
@@ -23,6 +25,7 @@ function Sidebar({ isOpen, onNavigate }: SidebarProps) {
   const logout = useAuthStore((s) => s.logout)
   const groups = useGroupStore((s) => s.groups)
   const resetGroups = useGroupStore((s) => s.reset)
+  const resetNotifications = useNotificationStore((s) => s.reset)
 
   // 지금 열려 있는 창. null이면 아무 창도 안 열림
   const [dialog, setDialog] = useState<'create' | 'join' | null>(null)
@@ -35,14 +38,21 @@ function Sidebar({ isOpen, onNavigate }: SidebarProps) {
 
   function handleLogout() {
     resetGroups() // 다음에 로그인한 사람에게 이전 그룹 목록이 보이지 않게
+    resetNotifications() // 이전 사람의 알림 개수도
     logout() // 토큰을 지우면 ProtectedRoute가 로그인 화면으로 보낸다
   }
 
   return (
     <aside id="app-sidebar" className={isOpen ? `${styles.sidebar} ${styles.open}` : styles.sidebar}>
-      <NavLink to="/" className={styles.logo} onClick={onNavigate}>
-        study<span className={styles.logoDot}>·</span>ai
-      </NavLink>
+      {/* 로고 + 종 (넓은 화면). 폰 서랍에서는 종을 숨긴다: 폰은 상단 바에 따로 있다 */}
+      <div className={styles.top}>
+        <NavLink to="/" className={styles.logo} onClick={onNavigate}>
+          study<span className={styles.logoDot}>·</span>ai
+        </NavLink>
+        <span className={styles.bell}>
+          <NotificationBell />
+        </span>
+      </div>
 
       <nav className={styles.menu}>
         {/* end: "/"가 모든 경로의 앞부분과 일치하지 않도록, 정확히 "/"일 때만 선택 표시 */}

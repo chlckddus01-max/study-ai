@@ -1,0 +1,235 @@
+/* 종 버튼: 아이콘 + 오른쪽 위 배지 */
+.bell {
+  position: relative;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  min-width: var(--tap-min); /* 폰·태블릿 44px */
+  min-height: var(--tap-min);
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--ink-2);
+}
+
+.bell:hover,
+.bell[aria-expanded='true'] {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+/* 안 읽은 개수: 포인트 색(청록) 하나만 쓰는 톤에 맞춰 청록 배지 */
+.badge {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border: 2px solid var(--bg-sidebar);
+  border-radius: 9px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 13px;
+  text-align: center;
+}
+
+/* 바깥 클릭을 받는 투명한 막 (넓은 화면) */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+
+/* 넓은 화면: 종 아래에 뜨는 작은 창 (top/left는 컴포넌트가 계산해 넣는다) */
+.panel {
+  position: fixed;
+  z-index: 61;
+  width: 360px;
+  max-height: min(520px, calc(100dvh - 80px));
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: 0 12px 32px rgb(30 36 48 / 0.14);
+  overflow: hidden;
+}
+
+.panelHeader {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 8px 10px 16px;
+  border-bottom: 1px solid var(--ink); /* 목록 위 굵은 먹색 선 (DESIGN.md) */
+}
+
+.panelTitle {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.readAll {
+  min-height: var(--tap-min);
+  padding: 4px 8px;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.readAll:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.readAll:disabled {
+  color: var(--disabled);
+}
+
+.close {
+  width: 32px;
+  height: 32px;
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.close:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* 알림 한 줄: 행 사이 연한 선으로 구분 */
+.item {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px 12px 12px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  text-align: left;
+}
+
+.item:hover {
+  background: var(--bg-subtle);
+}
+
+.dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  margin-top: 7px;
+  border-radius: 50%;
+}
+
+.unread .dot {
+  background: var(--accent);
+}
+
+.itemText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.itemTitle {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.unread .itemTitle {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.itemBody {
+  font-size: 13px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere; /* 긴 파일 이름도 줄바꿈 */
+}
+
+.item:not(.unread) .itemBody {
+  color: var(--muted);
+}
+
+.itemTime {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.empty,
+.error {
+  padding: 28px 16px;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.error {
+  color: var(--failed-fg);
+}
+
+.more {
+  width: 100%;
+  min-height: 44px;
+  border: none;
+  background: none;
+  font-size: 13px;
+  color: var(--accent);
+}
+
+.more:hover {
+  background: var(--bg-subtle);
+}
+
+/* ── 폰 (768px 미만): 전체 화면 ── */
+@media (max-width: 767.98px) {
+  .backdrop {
+    display: none;
+  }
+
+  /* 컴포넌트가 넣은 top/left(넓은 화면용)를 덮어쓴다 */
+  .panel {
+    inset: 0 !important;
+    width: auto;
+    max-height: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .panelHeader {
+    padding: 4px 4px 4px 16px;
+    min-height: 52px; /* 앱 상단 바와 같은 높이 */
+  }
+
+  .panelTitle {
+    font-size: 17px;
+  }
+
+  .item {
+    padding: 14px 16px 14px 12px;
+  }
+}

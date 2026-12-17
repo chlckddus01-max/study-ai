@@ -225,3 +225,22 @@ export type WeeklySummary = {
   wrongCount: number
   questionCount: number
 }
+
+// ── 알림 ──
+
+// GET /api/notifications 항목. link: 누르면 이동할 화면 주소 (예: /documents/12)
+export type AppNotification = {
+  id: number
+  type: string
+  title: string
+  body: string
+  link: string
+  read: boolean
+  createdAt: string // 시간대가 붙은 ISO 문자열 (예: 2026-12-17T16:30:00+09:00)
+}
+
+// nextCursor: 다음 페이지를 부를 때 넘길 값. null이면 마지막 페이지
+export type NotificationPage = {
+  items: AppNotification[]
+  nextCursor: number | null
+}

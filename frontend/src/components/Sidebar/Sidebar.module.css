@@ -8,9 +8,15 @@
   border-right: 1px solid var(--border);
 }
 
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -6px 0 18px; /* 종 버튼(36px) 높이만큼 늘어난 줄을 원래 간격에 맞춘다 */
+}
+
 .logo {
   padding: 0 12px;
-  margin-bottom: 24px;
   font-size: 18px;
   font-weight: 700;
   color: var(--ink);
@@ -177,5 +183,12 @@
     align-items: center;
     width: fit-content;
     min-height: var(--tap-min);
+  }
+}
+
+/* 폰: 서랍 안에서는 종을 숨긴다 (상단 바에 있다) */
+@media (max-width: 767.98px) {
+  .bell {
+    display: none;
   }
 }
