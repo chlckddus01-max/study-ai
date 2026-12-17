@@ -66,6 +66,7 @@ study-ai/
 - 배포 (2026-12-17): 두 단계 힌트 반영 (push `bdc43d0`, CI 통과). 운영 DB에 ddl-auto가 `quiz_answers.hint_level`·`quiz_hint_requests` 추가. 새 버전 확인: `GET /api/quizzes/3` 문제에 `hintPage`(이전 버전은 `removedOptions`), 프론트 번들에 "source-hint"
 - 배포 (2026-12-17): 근거 PDF를 퀴즈 화면 왼쪽 칸/바텀 시트로 (push `9068522`, CI 통과, 프론트만). 새 버전 확인: 번들에 "PDF 닫기"
 - 완료 (2026-12-17): 알림 (폴링). `notifications`(type은 문자열, `(user_id, is_read)` 인덱스), 서비스는 `NotificationEvents` 이벤트만 보내고 `NotificationEventListener`가 `@TransactionalEventListener(fallbackExecution = true)`로 커밋 후 저장(REQUIRES_NEW, 실패는 로그만). API `/api/notifications`(커서 20개)·`unread-count`·`{id}/read`·`read-all`, 30일 지난 알림 매일 4시 + 서버 시작 때 삭제(`@EnableScheduling`). 프론트 `NotificationBell`(데스크톱은 왼쪽 메뉴 로고 옆, 폰은 상단 바, 폰 목록은 전체 화면), `useUnreadPolling`(60초, visibilitychange), `notificationStore`. 알림 테스트는 롤백하지 않는다(커밋 후 동작이라). 설명은 README "알림"
+- 배포 (2026-12-17): 알림 반영 (push `bad07be`, CI 통과). 운영 DB에 ddl-auto가 `notifications` 표 추가. 새 버전 확인: `GET /api/notifications/unread-count` 200, 번들에 "unread-count". 로컬 .env의 `DEMO_PASSWORD`는 운영과 다르다 (운영 확인은 README의 공개 비밀번호로)
 - 다음: 추가 기능 검토
 - git 저장소 초기화 완료 (main 브랜치, 2026-12-03 첫 커밋)
 
