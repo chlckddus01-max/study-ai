@@ -5,6 +5,7 @@ import { ApiError } from '../../api/client'
 import { fetchHint, fetchQuiz, fetchSourceHint, submitQuiz } from '../../api/quizApi'
 import type { QuizResult, QuizView } from '../../types/api'
 import PdfSheet from './PdfSheet'
+import SourcePdf from './SourcePdf'
 import QuizResultView from './QuizResultView'
 import styles from './QuizPage.module.css'
 
@@ -35,8 +36,12 @@ function QuizPage() {
   const [hintPages, setHintPages] = useState<(number | null)[]>([])
   const [isHintLoading, setIsHintLoading] = useState(false) // 요청 중에는 버튼을 막는다 (두 번 누르기 방지)
   const [hintError, setHintError] = useState<string | null>(null)
-  // 폰에서 아래에서 올라오는 PDF 창에 보여 줄 페이지. null이면 닫힘
-  const [sheetPage, setSheetPage] = useState<number | null>(null)
+  // 근거 PDF 보기. null이면 닫힘
+  // sourcePage: 힌트가 알려 준 근거 페이지, page: 지금 보고 있는 페이지(앞뒤로 넘길 수 있음),
+  // highlightKey: 열 때마다 1씩 올려 그 페이지를 한 번 깜박인다
+  const [pdf, setPdf] = useState<{ sourcePage: number; page: number; highlightKey: number } | null>(null)
+  // 넓은 화면(1024px 이상)이면 왼쪽 칸에, 아니면 아래에서 올라오는 창에 PDF를 연다
+  const isWide = useIsWide()
 
   useEffect(() => {
     let ignore = false
@@ -78,8 +83,7 @@ function QuizPage() {
   const currentHint = hints[current] ?? null
   const currentHintPage = hintPages[current] ?? null
   // 다음에 받을 단계: 글 힌트가 있고 아직 안 받았으면 1단계, 아니면 2단계(근거 페이지). 둘 다 받았으면 없음
-  const nextHintStep: 1 | 2 | null =
-    currentHintPage !== null ? null : question.hasHint && currentHint === null ? 1 : 2
+  const nextHintStep: 1 | 2 | null = currentHintPage !== null ? null : question.hasHint && currentHint === null ? 1 : 2
 
   function choose(optionIndex: number) {
     // 배열의 한 칸만 바꾼 "새 배열"을 만든다 (state는 직접 고치지 않는다)
@@ -114,16 +118,16 @@ function QuizPage() {
     }
   }
 
-  // "PDF ○쪽 다시 보기" 링크를 눌렀을 때.
-  // 컴퓨터: 링크의 기본 동작대로 새 탭에서 문서 화면이 열린다 (target="_blank") → 이 탭의 퀴즈는 그대로
-  // 폰: 새 탭은 오가기 불편해서, 기본 동작을 막고 아래에서 올라오는 창으로 연다.
-  // matchMedia: CSS 미디어쿼리와 같은 조건을 JS에서 검사한다 (tokens.css의 폰 기준 767.98px)
+  // "PDF ○쪽 다시 보기" 링크를 눌렀을 때: 새 탭으로 가지 않고 같은 화면에서 연다 (퀴즈와 PDF를 오가지 않게).
+  // 넓은 화면은 왼쪽 칸, 폰·태블릿은 아래에서 올라오는 창 (어느 쪽인지는 isWide가 정한다).
+  // Ctrl/⌘/Shift를 누르고 클릭하면 브라우저 기본 동작대로 새 탭·새 창에 열리게 둔다 (링크 주소는 그대로 있다)
   function openSourcePage(e: MouseEvent<HTMLAnchorElement>, page: number) {
-    if (window.matchMedia('(max-width: 767.98px)').matches) {
-      e.preventDefault()
-      setSheetPage(page)
-    }
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return
+    e.preventDefault()
+    setPdf((prev) => ({ sourcePage: page, page, highlightKey: (prev?.highlightKey ?? 0) + 1 }))
   }
+
+  const closePdf = () => setPdf(null)
 
   // 다른 문제로 이동 (힌트 오류 문구는 그 문제에만 해당하므로 지운다)
   function goTo(index: number) {
@@ -161,8 +165,22 @@ function QuizPage() {
     setResult(null)
   }
 
+  // PDF 내용 (왼쪽 칸과 아래 창이 같은 것을 쓴다)
+  const sourcePdf = pdf && (
+    <SourcePdf
+      documentId={quiz.documentId}
+      documentName={quiz.documentName}
+      sourcePage={pdf.sourcePage}
+      page={pdf.page}
+      onPageChange={(page) => setPdf((prev) => (prev ? { ...prev, page } : prev))}
+      highlightKey={pdf.highlightKey}
+      onClose={closePdf}
+    />
+  )
+  const isSplit = pdf !== null && isWide // 왼쪽 PDF + 오른쪽 퀴즈 두 칸
+
   return (
-    <div className={styles.page}>
+    <div className={isSplit ? `${styles.page} ${styles.pageSplit}` : styles.page}>
       <header className={styles.topBar}>
         <Link to={`/documents/${quiz.documentId}`} className={styles.back}>
           ← {quiz.documentName}
@@ -170,131 +188,154 @@ function QuizPage() {
         <h1 className={styles.title}>퀴즈 · {total}문제</h1>
       </header>
 
-      <main className={styles.main}>
-        {result ? (
-          <QuizResultView result={result} onRetry={retry} />
-        ) : (
-          <>
-            {/* 진행 표시: 3 / 5 와 막대 */}
-            <div className={styles.progress}>
-              <span className={styles.progressText}>
-                {current + 1} / {total}
-              </span>
-              <div className={styles.progressBar}>
-                <div className={styles.progressFill} style={{ width: `${((current + 1) / total) * 100}%` }} />
-              </div>
-            </div>
+      <div className={isSplit ? styles.split : undefined}>
+        {isSplit && <aside className={styles.pdfPane}>{sourcePdf}</aside>}
+        <div className={isSplit ? styles.quizPane : undefined}>
+          <main className={styles.main}>
+            {result ? (
+              <QuizResultView result={result} onRetry={retry} />
+            ) : (
+              <>
+                {/* 진행 표시: 3 / 5 와 막대 */}
+                <div className={styles.progress}>
+                  <span className={styles.progressText}>
+                    {current + 1} / {total}
+                  </span>
+                  <div className={styles.progressBar}>
+                    <div className={styles.progressFill} style={{ width: `${((current + 1) / total) * 100}%` }} />
+                  </div>
+                </div>
 
-            <p className={styles.questionNo}>Q{question.orderNo}</p>
-            <h2 className={styles.question}>{question.question}</h2>
+                <p className={styles.questionNo}>Q{question.orderNo}</p>
+                <h2 className={styles.question}>{question.question}</h2>
 
-            {/* 힌트: 정답을 알려 주지 않고 학습을 돕는 두 단계.
+                {/* 힌트: 정답을 알려 주지 않고 학습을 돕는 두 단계.
                 1단계 글 힌트(생각할 방향) → 2단계 근거 페이지(다시 읽을 곳). 글 힌트가 없는 예전 퀴즈는 바로 2단계 */}
-            {currentHint && (
-              <p className={styles.hintBox}>
-                <span className={styles.hintLabel}>힌트</span>
-                {currentHint}
-              </p>
-            )}
-            {currentHintPage !== null && (
-              <p className={`${styles.hintBox} ${styles.hintBoxSource}`}>
-                <span className={styles.hintLabel}>근거</span>
-                <a
-                  href={`/documents/${quiz.documentId}?page=${currentHintPage}`}
-                  target="_blank"
-                  rel="noopener noreferrer" // 새 탭이 이 탭(window.opener)을 건드리지 못하게
-                  className={styles.hintLink}
-                  onClick={(e) => openSourcePage(e, currentHintPage)}
-                >
-                  PDF {currentHintPage}쪽 다시 보기 ↗
-                </a>
-              </p>
-            )}
-            {nextHintStep !== null && (
-              <div className={styles.helpBar}>
-                <button type="button" className={styles.helpButton} onClick={showNextHint} disabled={isHintLoading}>
-                  {isHintLoading ? '불러오는 중…' : nextHintStep === 1 || currentHint === null ? '힌트 보기' : '힌트 더 보기'}
-                </button>
-                {/* 다음에 무엇이 나오는지 미리 알려 준다 */}
-                <span className={styles.helpNote}>
-                  {nextHintStep === 1 ? '생각할 방향을 알려 줘요' : '근거가 있는 PDF 페이지를 알려 줘요'}
-                </span>
-              </div>
-            )}
-            {hintError && <p className={styles.error}>{hintError}</p>}
+                {currentHint && (
+                  <p className={styles.hintBox}>
+                    <span className={styles.hintLabel}>힌트</span>
+                    {currentHint}
+                  </p>
+                )}
+                {currentHintPage !== null && (
+                  <p className={`${styles.hintBox} ${styles.hintBoxSource}`}>
+                    <span className={styles.hintLabel}>근거</span>
+                    <a
+                      href={`/documents/${quiz.documentId}?page=${currentHintPage}`}
+                      target="_blank" // 평소에는 openSourcePage가 막고 같은 화면에 연다. Ctrl/⌘ 클릭일 때만 새 탭
+                      rel="noopener noreferrer" // 새 탭이 이 탭(window.opener)을 건드리지 못하게
+                      className={styles.hintLink}
+                      onClick={(e) => openSourcePage(e, currentHintPage)}
+                    >
+                      PDF {currentHintPage}쪽 다시 보기
+                    </a>
+                  </p>
+                )}
+                {nextHintStep !== null && (
+                  <div className={styles.helpBar}>
+                    <button type="button" className={styles.helpButton} onClick={showNextHint} disabled={isHintLoading}>
+                      {isHintLoading
+                        ? '불러오는 중…'
+                        : nextHintStep === 1 || currentHint === null
+                          ? '힌트 보기'
+                          : '힌트 더 보기'}
+                    </button>
+                    {/* 다음에 무엇이 나오는지 미리 알려 준다 */}
+                    <span className={styles.helpNote}>
+                      {nextHintStep === 1 ? '생각할 방향을 알려 줘요' : '근거가 있는 PDF 페이지를 알려 줘요'}
+                    </span>
+                  </div>
+                )}
+                {hintError && <p className={styles.error}>{hintError}</p>}
 
-            <ul className={styles.options}>
-              {question.options.map((option, i) => (
-                <li key={i}>
+                <ul className={styles.options}>
+                  {question.options.map((option, i) => (
+                    <li key={i}>
+                      <button
+                        type="button"
+                        className={
+                          selected[current] === i ? `${styles.option} ${styles.optionSelected}` : styles.option
+                        }
+                        onClick={() => choose(i)}
+                      >
+                        <span className={styles.optionMark}>{i + 1}</span>
+                        <span className={styles.optionText}>{option}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+
+                {isConfirming && (
+                  <p className={styles.confirm}>
+                    답하지 않은 문제가 {unanswered}개 있어요. 그대로 제출하면 오답으로 처리돼요.
+                  </p>
+                )}
+                {submitError && <p className={styles.error}>{submitError}</p>}
+
+                <div className={styles.nav}>
                   <button
                     type="button"
-                    className={selected[current] === i ? `${styles.option} ${styles.optionSelected}` : styles.option}
-                    onClick={() => choose(i)}
+                    className={styles.navButton}
+                    onClick={() => goTo(current - 1)}
+                    disabled={current === 0}
                   >
-                    <span className={styles.optionMark}>{i + 1}</span>
-                    <span className={styles.optionText}>{option}</span>
+                    ← 이전
                   </button>
-                </li>
-              ))}
-            </ul>
+                  {isLast ? (
+                    <button type="button" className={styles.submitButton} onClick={submit} disabled={isSubmitting}>
+                      {isSubmitting ? '채점하는 중…' : isConfirming ? '그대로 제출' : '제출하기'}
+                    </button>
+                  ) : (
+                    <button type="button" className={styles.navButton} onClick={() => goTo(current + 1)}>
+                      다음 →
+                    </button>
+                  )}
+                </div>
 
-            {isConfirming && (
-              <p className={styles.confirm}>
-                답하지 않은 문제가 {unanswered}개 있어요. 그대로 제출하면 오답으로 처리돼요.
-              </p>
+                {/* 문제 번호 점: 답한 문제는 채워진 점. 눌러서 그 문제로 이동 */}
+                <div className={styles.dots}>
+                  {quiz.questions.map((q, i) => (
+                    <button
+                      key={q.id}
+                      type="button"
+                      aria-label={`${i + 1}번 문제로`}
+                      className={[
+                        styles.dot,
+                        selected[i] !== null ? styles.dotAnswered : '',
+                        i === current ? styles.dotCurrent : '',
+                      ].join(' ')}
+                      onClick={() => goTo(i)}
+                    />
+                  ))}
+                </div>
+              </>
             )}
-            {submitError && <p className={styles.error}>{submitError}</p>}
+          </main>
+        </div>
+      </div>
 
-            <div className={styles.nav}>
-              <button
-                type="button"
-                className={styles.navButton}
-                onClick={() => goTo(current - 1)}
-                disabled={current === 0}
-              >
-                ← 이전
-              </button>
-              {isLast ? (
-                <button type="button" className={styles.submitButton} onClick={submit} disabled={isSubmitting}>
-                  {isSubmitting ? '채점하는 중…' : isConfirming ? '그대로 제출' : '제출하기'}
-                </button>
-              ) : (
-                <button type="button" className={styles.navButton} onClick={() => goTo(current + 1)}>
-                  다음 →
-                </button>
-              )}
-            </div>
-
-            {/* 문제 번호 점: 답한 문제는 채워진 점. 눌러서 그 문제로 이동 */}
-            <div className={styles.dots}>
-              {quiz.questions.map((q, i) => (
-                <button
-                  key={q.id}
-                  type="button"
-                  aria-label={`${i + 1}번 문제로`}
-                  className={[
-                    styles.dot,
-                    selected[i] !== null ? styles.dotAnswered : '',
-                    i === current ? styles.dotCurrent : '',
-                  ].join(' ')}
-                  onClick={() => goTo(i)}
-                />
-              ))}
-            </div>
-          </>
-        )}
-      </main>
-
-      {sheetPage !== null && (
-        <PdfSheet
-          documentId={quiz.documentId}
-          documentName={quiz.documentName}
-          page={sheetPage}
-          onClose={() => setSheetPage(null)}
-        />
+      {pdf && !isWide && (
+        <PdfSheet label={`${quiz.documentName} 근거 ${pdf.sourcePage}쪽`} onClose={closePdf}>
+          {sourcePdf}
+        </PdfSheet>
       )}
     </div>
   )
+}
+
+// 화면 폭이 1024px 이상인지. 창 크기가 바뀌면(브라우저 창 조절, 태블릿 회전) 다시 계산한다.
+// matchMedia: CSS 미디어쿼리와 같은 조건을 JS에서 검사한다 (tokens.css의 태블릿 기준 1023.98px와 같은 숫자)
+const WIDE_QUERY = '(min-width: 1024px)'
+
+function useIsWide() {
+  const [isWide, setIsWide] = useState(() => window.matchMedia(WIDE_QUERY).matches)
+  useEffect(() => {
+    const media = window.matchMedia(WIDE_QUERY)
+    const update = () => setIsWide(media.matches)
+    media.addEventListener('change', update) // 조건이 바뀔 때만 불린다
+    return () => media.removeEventListener('change', update)
+  }, [])
+  return isWide
 }
 
 export default QuizPage
