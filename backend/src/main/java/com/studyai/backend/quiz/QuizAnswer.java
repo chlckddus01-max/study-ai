@@ -39,7 +39,7 @@ public class QuizAnswer {
 
     // 이 문제를 풀 때 받은 힌트 단계: 0 안 씀, 1 글 힌트, 2 근거 페이지까지. 점수에는 영향이 없고 결과 화면·학습 현황에 표시만 한다.
     // 이미 있는 행에도 컬럼을 붙여야 해서 DB 기본값(0)을 둔다 (ddl-auto가 NOT NULL 컬럼을 추가할 때 기존 행을 0으로 채움)
-    @Column(nullable = false, columnDefinition = "smallint not null default 0")
+    @Column(nullable = false, columnDefinition = "integer not null default 0")
     private int hintLevel;
 
     public QuizAnswer(QuizAttempt attempt, QuizQuestion question, Integer selectedIndex, boolean correct) {
