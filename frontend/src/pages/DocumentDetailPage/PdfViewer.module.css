@@ -107,23 +107,23 @@
   background: var(--surface);
 }
 
-/* 형광펜 표시: 페이지 위에 얹는 막. 노란 테두리 + 옅은 노란 배경이 잠깐 보였다가 사라진다 */
+/* 형광펜 표시: 페이지 위에 얹는 막. 출처로 이동한 페이지의 테두리를 형광펜 색으로 2초쯤 보여 준 뒤 사라진다 */
 .highlight {
   position: absolute;
   inset: 0;
   pointer-events: none; /* 막이 있어도 아래 PDF 글자를 선택할 수 있게 */
-  outline: 4px solid var(--highlight);
-  background: var(--highlight);
-  mix-blend-mode: multiply; /* 형광펜처럼 아래 글자가 비쳐 보이게 */
-  animation: highlight-fade 1.8s ease-out forwards;
+  /* 페이지 테두리만 형광펜 색으로 (안쪽 글자는 가리지 않는다). 바깥 4px + 안쪽 2px로 두툼하게 */
+  box-shadow:
+    0 0 0 4px var(--highlight),
+    inset 0 0 0 2px var(--highlight);
+  animation: highlight-fade 2.2s ease-out forwards;
 }
 
+/* 1.6초 동안 또렷하게 → 0.6초 동안 사라짐 (합 2.2초) */
 @keyframes highlight-fade {
-  0% {
-    opacity: 0.7;
-  }
-  60% {
-    opacity: 0.5;
+  0%,
+  72% {
+    opacity: 1;
   }
   100% {
     opacity: 0; /* forwards: 끝난 뒤 이 상태(투명)로 남는다 */

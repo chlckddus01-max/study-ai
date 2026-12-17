@@ -1,0 +1,98 @@
+/* AI 답변 본문 (마크다운) */
+.answer {
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.answer p + p,
+.answer p + ul,
+.answer p + ol,
+.answer ul + p,
+.answer ol + p {
+  margin-top: 8px;
+}
+
+.answer ul,
+.answer ol {
+  margin-top: 4px;
+  padding-left: 20px;
+}
+
+.answer ul {
+  list-style: disc;
+}
+
+.answer ol {
+  list-style: decimal;
+}
+
+.answer li + li {
+  margin-top: 2px;
+}
+
+.answer strong {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.heading {
+  font-weight: 700;
+}
+
+/* 문장 끝 쪽 칩: 아래 출처 칩보다 작게, 글자 줄 높이 안에 들어가게 */
+.pageChip {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 4px;
+  padding: 0 5px;
+  height: 18px;
+  min-width: 0; /* 전체 버튼에 걸린 누르는 영역 최소 크기(44px)를 풀고, 아래 ::before로 넓힌다 */
+  min-height: 0;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--accent);
+  vertical-align: 1px;
+}
+
+.pageChip:hover {
+  background: var(--accent-soft);
+}
+
+/* 폰·태블릿: 칩 모양은 작게 두고, 누르는 영역만 위아래로 넓힌다 (줄 간격이 벌어지지 않게) */
+@media (max-width: 1023.98px) {
+  .pageChip {
+    position: relative;
+  }
+
+  .pageChip::before {
+    content: '';
+    position: absolute;
+    inset: -12px -6px;
+  }
+}
+
+/* 스트리밍 커서: 마지막 문단(또는 마지막 목록 항목) 끝에 붙는 청록 막대 */
+.streaming > p:last-child::after,
+.streaming > ul:last-child > li:last-child::after,
+.streaming > ol:last-child > li:last-child::after,
+.cursorOnly {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 15px;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: var(--accent);
+  animation: blink 1s steps(1) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}

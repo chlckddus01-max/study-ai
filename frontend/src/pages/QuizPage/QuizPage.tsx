@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import { fetchHint, fetchQuiz, fetchSourceHint, submitQuiz } from '../../api/quizApi'
 import type { QuizResult, QuizView } from '../../types/api'
+import { Skeleton, WakeNotice } from '../../components/Loading/Loading'
 import PdfSheet from './PdfSheet'
 import SourcePdf from './SourcePdf'
 import QuizResultView from './QuizResultView'
@@ -74,7 +75,28 @@ function QuizPage() {
       </div>
     )
   }
-  if (!quiz) return null // 불러오는 중
+  // 불러오는 중: 상단 바·문제·보기 자리를 회색 막대로 미리 보여 주고, 5초 넘으면 "서버를 깨우는 중" 안내
+  if (!quiz) {
+    return (
+      <div className={styles.page}>
+        <header className={styles.topBar}>
+          <Skeleton width={160} height={16} />
+        </header>
+        <main className={styles.main} role="status" aria-label="퀴즈를 불러오는 중">
+          <WakeNotice waiting className={styles.wakeNotice} />
+          <div className={styles.skeletonQuestion}>
+            <Skeleton width={36} height={14} />
+            <Skeleton width="75%" height={22} />
+          </div>
+          <div className={styles.skeletonOptions}>
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} height={52} />
+            ))}
+          </div>
+        </main>
+      </div>
+    )
+  }
 
   const total = quiz.questions.length
   const question = quiz.questions[current]

@@ -7,6 +7,7 @@ import type { Group } from '../types/api'
 
 type GroupState = {
   groups: Group[]
+  isLoaded: boolean // 목록을 한 번이라도 받아 왔는지 (받기 전에는 "그룹이 없어요"를 보여 주지 않는다)
   loadGroups: () => Promise<void>
   upsertGroup: (group: Group) => void // 새로 만든/참여한 그룹을 목록에 넣는다 (이미 있으면 바꿔 끼움)
   reset: () => void // 로그아웃할 때 비운다 (다음에 로그인한 사람에게 이전 목록이 보이지 않게)
@@ -14,12 +15,15 @@ type GroupState = {
 
 export const useGroupStore = create<GroupState>((set) => ({
   groups: [],
+  isLoaded: false,
 
   loadGroups: async () => {
     try {
       set({ groups: await fetchMyGroups() })
     } catch {
       // 목록을 못 불러와도 화면은 그대로 쓸 수 있게 둔다 (401이면 apiFetch가 이미 로그아웃 처리)
+    } finally {
+      set({ isLoaded: true })
     }
   },
 
@@ -32,5 +36,5 @@ export const useGroupStore = create<GroupState>((set) => ({
       }
     }),
 
-  reset: () => set({ groups: [] }),
+  reset: () => set({ groups: [], isLoaded: false }),
 }))

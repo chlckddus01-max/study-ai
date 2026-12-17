@@ -9,6 +9,7 @@ import { formatMonthDot } from '../../utils/date'
 import GroupProgress from './GroupProgress'
 import GroupQuizList from './GroupQuizList'
 import GroupSettingsDialog from './GroupSettingsDialog'
+import { Skeleton, SkeletonRows, WakeNotice } from '../../components/Loading/Loading'
 import styles from './GroupDocumentsPage.module.css'
 
 // 탭 종류. 이 세 문자열 중 하나만 허용하는 유니온 타입 (DocumentStatus와 같은 방식)
@@ -33,6 +34,10 @@ function GroupDocumentsPage() {
   const [documents, setDocuments] = useState<GroupDocument[]>([])
   // 그룹 화면을 열 수 없을 때의 문구 (멤버가 아님 403, 없는 그룹 404 등). null이면 문제없음
   const [loadError, setLoadError] = useState<string | null>(null)
+  // 문서 목록 응답(성공이든 실패든)을 받은 그룹 id. 지금 그룹(id)과 같으면 "다 불러왔음".
+  // true/false 대신 id를 기억하는 이유: 다른 그룹으로 옮기면 id가 달라져 자동으로 "불러오는 중"이 된다
+  const [loadedId, setLoadedId] = useState<number | null>(null)
+  const isLoaded = loadedId === id
   // 지금 선택된 탭. 데이터가 아니라 "화면 상태"도 useState로 기억한다.
   const [activeTab, setActiveTab] = useState<Tab>('documents')
   const [isSettingsOpen, setIsSettingsOpen] = useState(false) // "그룹 설정" 창이 열려 있는지
@@ -62,12 +67,14 @@ function GroupDocumentsPage() {
         if (ignore) return
         setDocuments(docs)
         setLoadError(null) // 다른 그룹에서 보던 오류 문구가 남아 있으면 지운다
+        setLoadedId(id)
       })
       // 실패 이유를 화면에 보여 준다. catch가 없으면 "처리되지 않은 Promise 오류"가 콘솔에 남는다
       .catch((e) => {
         if (ignore) return
         setDocuments([])
         setLoadError(groupLoadErrorMessage(e))
+        setLoadedId(id)
       })
     // return 함수(정리 함수): 다음 실행 직전이나 화면에서 사라질 때 React가 호출한다.
     return () => {
@@ -168,7 +175,7 @@ function GroupDocumentsPage() {
           <div>
             <p className={styles.label}>스터디 그룹</p>
             {/* group?.name: group이 null이면 에러 대신 undefined → 아무것도 안 그림 (데이터 오기 전) */}
-            <h1 className={styles.title}>{group?.name}</h1>
+            <h1 className={styles.title}>{group ? group.name : <Skeleton width={180} height={26} />}</h1>
           </div>
           {group && (
             <button type="button" className={styles.settingsButton} onClick={() => setIsSettingsOpen(true)}>
@@ -186,6 +193,9 @@ function GroupDocumentsPage() {
           </div>
         )}
       </header>
+
+      {/* 5초 넘게 응답이 없으면 "서버를 깨우는 중" 안내 */}
+      <WakeNotice waiting={!isLoaded} className={styles.wakeNotice} />
 
       {/* 그룹 설정 창: 열려 있을 때만 그린다. 방장 넘기기 등으로 바뀐 그룹 정보는 onChanged로 받아 화면에 반영 */}
       {isSettingsOpen && group && (
@@ -243,7 +253,7 @@ function GroupDocumentsPage() {
           </section>
 
           <section>
-            <h2 className={styles.sectionTitle}>문서 {documents.length}개</h2>
+            <h2 className={styles.sectionTitle}>{isLoaded ? `문서 ${documents.length}개` : '문서'}</h2>
             {/* 칸 제목. 아래 행과 같은 .row 격자를 써서 칸 위치가 맞는다 */}
             <div className={`${styles.row} ${styles.headerRow}`}>
               <span>파일명</span>
@@ -251,13 +261,14 @@ function GroupDocumentsPage() {
               <span>날짜</span>
               <span className={styles.statusCell}>상태</span>
             </div>
+            {!isLoaded && <SkeletonRows rows={3} />}
             <ul className={styles.list}>
               {documents.map((doc) => (
                 // 컴포넌트에 key를 줄 때도 똑같이 쓴다. doc 객체 하나를 통째로 props로 넘긴다.
                 <DocumentRow key={doc.id} doc={doc} onRetry={handleRetry} />
               ))}
             </ul>
-            {documents.length === 0 && <p className={styles.empty}>아직 올린 문서가 없어요.</p>}
+            {isLoaded && documents.length === 0 && <p className={styles.empty}>아직 올린 문서가 없어요.</p>}
           </section>
         </>
       ) : activeTab === 'quiz' ? (

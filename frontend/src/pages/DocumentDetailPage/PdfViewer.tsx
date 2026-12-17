@@ -165,7 +165,11 @@ function PdfViewer({ fileUrl, page, onPageChange, highlightKey }: PdfViewerProps
 
       {/* PDF 본문 (넘치면 이 영역만 스크롤) */}
       <div ref={areaRef} className={styles.canvasArea}>
+        {/* suspense={false}: react-pdf 11은 기본으로 PDF를 다 받을 때까지 화면 그리기를 "멈추게"(Suspense) 한다.
+            그러면 문서 제목·도구 막대까지 PDF 다운로드가 끝날 때까지 안 보인다 → 끄고 아래 loading 문구를 대신 보여 준다.
+            (file·PDF_OPTIONS는 useMemo·컴포넌트 밖 상수라 다시 그려도 PDF를 새로 받지 않는다) */}
         <Document
+          suspense={false}
           file={file}
           options={PDF_OPTIONS}
           // PDF를 다 읽으면 호출된다. 여기서 전체 쪽수를 알게 된다.
@@ -175,6 +179,7 @@ function PdfViewer({ fileUrl, page, onPageChange, highlightKey }: PdfViewerProps
         >
           <div className={styles.pageWrap}>
             <Page
+              suspense={false} // 페이지를 넘길 때도 화면 전체가 멈추지 않게 (새 페이지 자리에 빈 종이를 먼저)
               pageNumber={currentPage}
               width={pageWidth}
               loading={<div className={styles.pageLoading} style={{ width: pageWidth }} />}

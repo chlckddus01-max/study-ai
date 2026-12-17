@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import { createSummary, fetchDocument } from '../../api/documentApi'
+import { Skeleton, WakeNotice } from '../../components/Loading/Loading'
 import type { DocumentDetail, DocumentSummary } from '../../types/api'
 import ChatPanel from './ChatPanel'
 import CreateQuizDialog from './CreateQuizDialog'
@@ -130,7 +131,8 @@ function DocumentDetailPage() {
           {/* 폰에서는 화살표만 보이고 그룹 이름은 숨긴다 (문서 제목 자리를 넓게) */}
           ← <span className={styles.backLabel}>{doc?.groupName}</span>
         </Link>
-        <h1 className={styles.docTitle}>{doc?.fileName}</h1>
+        {/* 문서가 오기 전에는 제목 자리에 회색 막대(스켈레톤) */}
+        <h1 className={styles.docTitle}>{doc ? doc.fileName : <Skeleton width="min(240px, 50%)" height={16} />}</h1>
         <div className={styles.actions}>
           {/* 요약을 보고 있을 때는 버튼이 "채팅 보기"로 바뀌고 눌린 모양(activeButton)이 된다 */}
           {/* 폰에서는 이 버튼 대신 아래 "요약" 탭을 쓰므로 CSS로 숨긴다 (summaryToggle) */}
@@ -170,18 +172,37 @@ function DocumentDetailPage() {
         ))}
       </nav>
 
+      {/* 5초 넘게 문서가 안 오면 "서버를 깨우는 중" 안내 (무료 서버가 잠들어 있을 때) */}
+      <WakeNotice waiting={!doc} className={styles.wakeNotice} />
+
       {/* 칸마다 activePane 클래스가 붙으면 폰에서 그 칸만 보인다. 데스크톱은 클래스와 상관없이 둘 다 보인다.
           숨긴 칸도 화면에서 없애지 않는다(display: none) → 채팅 대화, PDF 페이지가 탭을 오가도 그대로 남는다 */}
       <div className={styles.body}>
         {/* 2. PDF 뷰어: 부모의 page를 받아서 보여 주고, ‹ › 버튼을 누르면 setPage로 부모 값을 바꾼다 */}
         <div className={tab === 'pdf' ? `${styles.pdfPane} ${styles.activePane}` : styles.pdfPane}>
-          {doc && (
+          {doc ? (
             <PdfViewer
               fileUrl={doc.fileUrl}
               page={page}
               onPageChange={setPage}
               highlightKey={highlightKey}
             />
+          ) : (
+            // 문서가 오기 전: PDF 뷰어와 같은 모양의 빈 도구 막대 + 페이지 자리
+            <div className={styles.pdfSkeleton} role="status" aria-label="문서를 불러오는 중">
+              <div className={styles.pdfSkeletonBar}>
+                <Skeleton width={120} height={20} />
+                <Skeleton width={90} height={20} />
+              </div>
+              <div className={styles.pdfSkeletonPage}>
+                <Skeleton width="45%" height={18} />
+                <Skeleton width="90%" />
+                <Skeleton width="85%" />
+                <Skeleton width="70%" />
+                <Skeleton width="88%" />
+                <Skeleton width="60%" />
+              </div>
+            </div>
           )}
         </div>
 

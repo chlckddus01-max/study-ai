@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { fetchGroupQuizzes } from '../../api/quizApi'
 import type { QuizSummary } from '../../types/api'
 import { formatMonthDot } from '../../utils/date'
+import { SkeletonRows, WakeNotice } from '../../components/Loading/Loading'
 import styles from './GroupQuizList.module.css'
 
 // 그룹 화면 "퀴즈" 탭: 이 그룹 문서들로 만든 퀴즈 목록 (최신순). 줄을 누르면 퀴즈를 푼다.
@@ -28,13 +29,15 @@ function GroupQuizList({ groupId }: { groupId: number }) {
 
   return (
     <section>
-      <h2 className={styles.title}>퀴즈 {quizzes.length}개</h2>
+      <h2 className={styles.title}>{isLoaded ? `퀴즈 ${quizzes.length}개` : '퀴즈'}</h2>
+      <WakeNotice waiting={!isLoaded} />
       <div className={`${styles.row} ${styles.headerRow}`}>
         <span>문서</span>
         <span>만든 사람</span>
         <span>날짜</span>
         <span className={styles.right}>내 최고 점수</span>
       </div>
+      {!isLoaded && <SkeletonRows rows={3} />}
       <ul className={styles.list}>
         {quizzes.map((q) => (
           <li key={q.id}>

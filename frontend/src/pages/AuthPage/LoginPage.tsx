@@ -6,6 +6,7 @@ import { ApiError, NETWORK_ERROR_MESSAGE } from '../../api/client'
 import { useAuthStore } from '../../stores/authStore'
 import Field from './Field'
 import { redirectTarget } from './redirect'
+import { WakeNotice } from '../../components/Loading/Loading'
 import styles from './AuthPage.module.css'
 
 // 입력칸별 에러 문구. ?: 문제가 없으면 비어 있다
@@ -94,6 +95,8 @@ function LoginPage() {
           <button type="submit" className={styles.submit} disabled={isSubmitting}>
             {isSubmitting ? '로그인하는 중…' : '로그인'}
           </button>
+          {/* 무료 서버가 잠들어 있으면 첫 요청에 1분 가까이 걸린다 → 5초 넘으면 안내 */}
+          <WakeNotice waiting={isSubmitting} />
         </form>
 
         <p className={styles.switch}>

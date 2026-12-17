@@ -77,6 +77,40 @@
   grid-template-columns: minmax(0, 1.2fr) minmax(380px, 1fr);
 }
 
+/* "서버를 깨우는 중" 안내: 상단 바 아래 한 줄 */
+.wakeNotice {
+  flex-shrink: 0;
+  margin: 12px 24px 0;
+}
+
+/* 문서가 오기 전 PDF 자리 (PdfViewer와 같은 배치) */
+.pdfSkeleton {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.pdfSkeletonBar {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.pdfSkeletonPage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(100% - 48px, 640px);
+  aspect-ratio: 595 / 842; /* A4 비율 (PdfViewer의 페이지 자리와 같게) */
+  margin: 24px auto;
+  padding: 48px 40px;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(30 36 48 / 0.12);
+}
+
 /* 문서를 못 찾았을 때 */
 .notFound {
   display: flex;
@@ -146,6 +180,16 @@
 
 /* ── 폰 (768px 미만): 상단 바 + 탭 + 고른 칸 하나 ── */
 @media (max-width: 767.98px) {
+  .wakeNotice {
+    margin: 8px 12px 0;
+  }
+
+  .pdfSkeletonPage {
+    width: calc(100% - 24px);
+    margin: 12px auto;
+    padding: 28px 20px;
+  }
+
   .topBar {
     gap: 8px;
     height: 52px;

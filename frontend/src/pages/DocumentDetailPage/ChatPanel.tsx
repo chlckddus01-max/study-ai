@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { askQuestion, fetchChatHistory } from '../../api/documentApi'
 import type { ChatMessage } from '../../types/api'
+import AnswerText from './AnswerText'
 import styles from './ChatPanel.module.css'
 
 type ChatPanelProps = {
@@ -18,6 +19,8 @@ function ChatPanel({ documentId, onSourceClick }: ChatPanelProps) {
   const [input, setInput] = useState('')
   // 답변이 나오는 중인지. true인 동안 입력을 잠근다.
   const [isAnswering, setIsAnswering] = useState(false)
+  // 이전 대화를 받아 왔는지. 받기 전에는 "물어보세요" 안내를 띄우지 않는다 (기록이 있는데 잠깐 비어 보이지 않게)
+  const [isHistoryLoaded, setIsHistoryLoaded] = useState(false)
 
   // useRef: 화면을 다시 그리지 않고 값을 담아 두는 상자. 여기서는 목록 맨 아래 요소를 가리킨다.
   const bottomRef = useRef<HTMLDivElement>(null)
@@ -31,6 +34,9 @@ function ChatPanel({ documentId, onSourceClick }: ChatPanelProps) {
       })
       .catch(() => {
         // 기록을 못 불러와도 새 질문은 할 수 있게 빈 대화로 둔다 (403이면 화면 전체가 이미 "접근 권한 없음")
+      })
+      .finally(() => {
+        if (!ignore) setIsHistoryLoaded(true)
       })
     return () => {
       ignore = true
@@ -84,7 +90,7 @@ function ChatPanel({ documentId, onSourceClick }: ChatPanelProps) {
     <section className={styles.chat}>
       <div className={styles.messages}>
         {/* 아직 대화가 없을 때 안내 */}
-        {messages.length === 0 && (
+        {isHistoryLoaded && messages.length === 0 && (
           <p className={styles.empty}>
             이 문서에 대해 궁금한 점을 물어보세요.
             <br />
@@ -101,11 +107,12 @@ function ChatPanel({ documentId, onSourceClick }: ChatPanelProps) {
               <p className={styles.aiName}>
                 study<span className={styles.aiDot}>·</span>ai
               </p>
-              <p className={styles.answerText}>
-                {m.text}
-                {/* 마지막 메시지가 아직 나오는 중이면 깜박이는 커서 */}
-                {isAnswering && index === messages.length - 1 && <span className={styles.cursor} />}
-              </p>
+              {/* 마크다운으로 그린다. 마지막 메시지가 아직 나오는 중이면 끝에 깜박이는 커서 */}
+              <AnswerText
+                text={m.text}
+                isStreaming={isAnswering && index === messages.length - 1}
+                onSourceClick={onSourceClick}
+              />
               {m.sources && m.sources.length > 0 && (
                 <div className={styles.sources}>
                   {m.sources.map((page) => (

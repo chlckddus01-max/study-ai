@@ -24,6 +24,7 @@ function Sidebar({ isOpen, onNavigate }: SidebarProps) {
   const user = useAuthStore((s) => s.user)
   const logout = useAuthStore((s) => s.logout)
   const groups = useGroupStore((s) => s.groups)
+  const isGroupsLoaded = useGroupStore((s) => s.isLoaded)
   const resetGroups = useGroupStore((s) => s.reset)
   const resetNotifications = useNotificationStore((s) => s.reset)
 
@@ -69,7 +70,7 @@ function Sidebar({ isOpen, onNavigate }: SidebarProps) {
             {group.name}
           </NavLink>
         ))}
-        {groups.length === 0 && <p className={styles.emptyGroups}>아직 참여한 그룹이 없어요</p>}
+        {isGroupsLoaded && groups.length === 0 && <p className={styles.emptyGroups}>아직 참여한 그룹이 없어요</p>}
         <button type="button" className={styles.newGroup} onClick={() => openDialog('create')}>
           ＋ 새 그룹
         </button>

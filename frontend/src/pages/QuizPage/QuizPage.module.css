@@ -565,3 +565,21 @@
     padding: 18px 16px;
   }
 }
+
+/* ── 불러오는 중 (스켈레톤) ── */
+.wakeNotice {
+  margin-bottom: 20px;
+}
+
+.skeletonQuestion {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.skeletonOptions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}

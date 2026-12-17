@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { fetchGroupStats, fetchWrongAnswers } from '../../api/statsApi'
 import type { Activity, GroupStats, WrongAnswer } from '../../types/api'
 import { formatMonthDot } from '../../utils/date'
+import { SkeletonRows, WakeNotice } from '../../components/Loading/Loading'
 import styles from './GroupProgress.module.css'
 
 // 그룹 화면 "학습 현황" 탭: 위는 멤버별 표, 아래는 내 오답 노트.
@@ -55,6 +56,7 @@ function GroupProgress({ groupId }: { groupId: number }) {
         </div>
 
         {/* tableScroll: 폰에서 표가 화면보다 넓어지면 이 상자 안에서만 옆으로 스크롤 */}
+        <WakeNotice waiting={!isLoaded} />
         <div className={styles.tableScroll}>
           <div className={`${styles.row} ${styles.headerRow}`}>
             <span>멤버</span>
@@ -64,6 +66,7 @@ function GroupProgress({ groupId }: { groupId: number }) {
             <span className={styles.num}>질문</span>
             <span className={styles.num}>마지막 활동</span>
           </div>
+          {!isLoaded && <SkeletonRows rows={3} />}
           <ul className={styles.list}>
             {stats?.members.map((m) => {
               // period 값으로 전체/최근 7일 중 하나를 고른다 (m['total'] 또는 m['recent'])

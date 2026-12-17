@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { fetchContinueStudy, fetchRecentDocuments, fetchRecentQuestions } from '../../api/mainApi'
 import { fetchWeekly } from '../../api/statsApi'
+import { Skeleton, SkeletonRows, WakeNotice } from '../../components/Loading/Loading'
 import StatusBadge from '../../components/StatusBadge/StatusBadge'
 import type { RecentDocument, RecentQuestion, WeeklySummary } from '../../types/api'
 import { formatMonthDot, formatToday } from '../../utils/date'
@@ -49,6 +50,18 @@ function MainPage() {
         <h1 className={styles.title}>오늘도 이어서 공부해 볼까요?</h1>
       </header>
 
+      {/* 5초 넘게 응답이 없으면 "서버를 깨우는 중" 안내 */}
+      <WakeNotice waiting={!isLoaded} />
+
+      {/* 불러오는 중: 이어서 공부하기 카드 자리 */}
+      {!isLoaded && (
+        <div className={styles.continueSkeleton}>
+          <Skeleton width="30%" height={12} />
+          <Skeleton width="45%" height={18} />
+          <Skeleton width="60%" height={14} />
+        </div>
+      )}
+
       {/* 2. 이어서 공부하기: 마지막 질문이 있으면 그 문서로, 없으면 시작 안내 */}
       {lastStudy && (
         <section className={styles.continue}>
@@ -77,6 +90,7 @@ function MainPage() {
       <div className={styles.columns}>
         <section>
           <h2 className={styles.sectionTitle}>최근 문서</h2>
+          {!isLoaded && <SkeletonRows rows={3} />}
           <ul className={styles.list}>
             {/* 비었을 때 안내도 목록의 한 줄처럼 (제목 아래 먹색 선 밑에 나오게) */}
             {isLoaded && documents.length === 0 && (
@@ -113,6 +127,7 @@ function MainPage() {
 
         <section>
           <h2 className={styles.sectionTitle}>최근 질문</h2>
+          {!isLoaded && <SkeletonRows rows={2} />}
           <ul className={styles.list}>
             {isLoaded && questions.length === 0 && (
               <li className={styles.empty}>아직 한 질문이 없어요. 문서를 열고 궁금한 점을 물어보세요.</li>
