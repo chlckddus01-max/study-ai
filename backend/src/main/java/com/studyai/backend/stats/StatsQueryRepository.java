@@ -15,7 +15,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * 학습 현황 집계 쿼리. 새 테이블 없이 quiz_attempts·quiz_answers·chat_messages를 그때그때 집계한다.
+ * 학습 현황 집계 쿼리. 새 테이블 없이 quiz_attempts·quiz_answers(힌트 사용 포함)·chat_messages를 그때그때 집계한다.
  * 집계(COUNT, AVG, FILTER)는 JPQL보다 SQL이 읽기 쉬워서 JdbcTemplate을 쓴다 (MyBatis의 XML 쿼리와 비슷한 느낌).
  * NamedParameterJdbcTemplate: ? 대신 :groupId 같은 이름으로 값을 넣는다.
  */
@@ -52,6 +52,18 @@ public class StatsQueryRepository {
                            AVG(score * 100.0 / total) FILTER (WHERE submitted_at >= :since) AS avg_pct_recent,
                            MAX(submitted_at) AS last_at
                     FROM a GROUP BY user_id
+                ), h_sum AS (
+                    -- 힌트 사용률: 제출한 문제(quiz_answers 한 줄 = 문제 하나) 중 글 힌트나 50:50을 쓴 비율
+                    SELECT t.user_id,
+                           AVG(CASE WHEN qa.hint_used OR qa.fifty_fifty_used THEN 100.0 ELSE 0 END) AS help_pct,
+                           AVG(CASE WHEN qa.hint_used OR qa.fifty_fifty_used THEN 100.0 ELSE 0 END)
+                               FILTER (WHERE t.submitted_at >= :since) AS help_pct_recent
+                    FROM quiz_answers qa
+                        JOIN quiz_attempts t ON t.id = qa.attempt_id
+                        JOIN quizzes q ON q.id = t.quiz_id
+                        JOIN documents d ON d.id = q.document_id
+                    WHERE d.group_id = :groupId
+                    GROUP BY t.user_id
                 ), c_sum AS (
                     SELECT m.user_id,
                            COUNT(*) AS questions,
@@ -67,11 +79,13 @@ public class StatsQueryRepository {
                        COALESCE(a_sum.quizzes_recent, 0) AS quizzes_recent,
                        COALESCE(a_sum.attempts_recent, 0) AS attempts_recent, a_sum.avg_pct_recent,
                        COALESCE(c_sum.questions_recent, 0) AS questions_recent,
+                       h_sum.help_pct, h_sum.help_pct_recent,
                        GREATEST(a_sum.last_at, c_sum.last_at) AS last_at
                 FROM group_members gm
                     JOIN users u ON u.id = gm.user_id
                     LEFT JOIN a_sum ON a_sum.user_id = u.id
                     LEFT JOIN c_sum ON c_sum.user_id = u.id
+                    LEFT JOIN h_sum ON h_sum.user_id = u.id
                 WHERE gm.group_id = :groupId
                 ORDER BY gm.joined_at, u.id
                 """;
@@ -80,9 +94,10 @@ public class StatsQueryRepository {
                 (rs, i) -> new MemberRow(
                         rs.getLong("id"), rs.getString("nickname"), rs.getString("role"),
                         new Activity(rs.getLong("quizzes"), rs.getLong("attempts"), percent(rs, "avg_pct"),
-                                rs.getLong("questions")),
+                                rs.getLong("questions"), percent(rs, "help_pct")),
                         new Activity(rs.getLong("quizzes_recent"), rs.getLong("attempts_recent"),
-                                percent(rs, "avg_pct_recent"), rs.getLong("questions_recent")),
+                                percent(rs, "avg_pct_recent"), rs.getLong("questions_recent"),
+                                percent(rs, "help_pct_recent")),
                         toLocal(rs.getTimestamp("last_at"))));
     }
 

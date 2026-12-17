@@ -36,7 +36,7 @@ class StatsFixture {
         List<Long> ids = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             ids.add(questionRepository.save(new QuizQuestion(quiz, i + 1, "문제 " + (i + 1),
-                    List.of("가", "나", "다", "라"), i % 4, "해설 " + (i + 1), i + 1)).getId());
+                    List.of("가", "나", "다", "라"), i % 4, "해설 " + (i + 1), i + 1, "힌트 " + (i + 1))).getId());
         }
         return new QuizIds(quiz.getId(), ids);
     }

@@ -123,6 +123,7 @@ class GroupStatsApiTest {
                 .andExpect(jsonPath("$.members[0].me").value(true))
                 .andExpect(jsonPath("$.members[0].total.quizCount").value(0))
                 .andExpect(jsonPath("$.members[0].total.averageScore").doesNotExist())
+                .andExpect(jsonPath("$.members[0].total.hintRate").doesNotExist())
                 .andExpect(jsonPath("$.members[0].lastActivityAt").doesNotExist());
     }
 
@@ -141,6 +142,24 @@ class GroupStatsApiTest {
         mockMvc.perform(get("/api/groups/{g}/stats", groupId).header(HttpHeaders.AUTHORIZATION, testUsers.bearer(bob)))
                 .andExpect(jsonPath("$.members[1].total.quizCount").value(0))
                 .andExpect(jsonPath("$.members[1].total.questionCount").value(2));
+    }
+
+    @Test
+    void hintRateIsShareOfSubmittedQuestionsWithHelp() throws Exception {
+        String aliceToken = testUsers.bearer(alice);
+        // alice: 4문제 중 1번은 글 힌트, 2번은 50:50 → 2/4 = 50%. bob: 도움 없이 → 0%
+        mockMvc.perform(post("/api/quizzes/{q}/questions/{id}/hint", quiz.quizId(), quiz.questionIds().get(0))
+                .header(HttpHeaders.AUTHORIZATION, aliceToken)).andExpect(status().isOk());
+        mockMvc.perform(post("/api/quizzes/{q}/questions/{id}/fifty-fifty", quiz.quizId(), quiz.questionIds().get(1))
+                .header(HttpHeaders.AUTHORIZATION, aliceToken)).andExpect(status().isOk());
+        submit(alice, 0, 1, 2, 3);
+        submit(bob, 0, 1, 2, 3);
+
+        mockMvc.perform(get("/api/groups/{g}/stats", groupId).header(HttpHeaders.AUTHORIZATION, aliceToken))
+                .andExpect(jsonPath("$.members[0].total.hintRate").value(50))
+                .andExpect(jsonPath("$.members[0].recent.hintRate").value(50))
+                .andExpect(jsonPath("$.members[0].total.averageScore").value(100)) // 힌트를 써도 점수는 그대로
+                .andExpect(jsonPath("$.members[1].total.hintRate").value(0));
     }
 
     @Test
