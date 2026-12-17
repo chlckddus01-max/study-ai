@@ -142,6 +142,6 @@ class AiUsageApiTest {
     /** 문제 1개짜리 응답. 보기 수를 3으로 주면 검사에 걸린다 */
     private static QuizAi.QuizDraft draft(int optionCount) {
         List<String> options = new ArrayList<>(List.of("A", "B", "C", "D").subList(0, optionCount));
-        return new QuizAi.QuizDraft(List.of(new QuizAi.DraftQuestion("문제", options, 0, "해설", 1)));
+        return new QuizAi.QuizDraft(List.of(new QuizAi.DraftQuestion("문제", options, 0, "해설", 1, "힌트")));
     }
 }

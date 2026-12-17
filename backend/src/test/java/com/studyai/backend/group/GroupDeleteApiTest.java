@@ -86,7 +86,7 @@ class GroupDeleteApiTest {
         when(summaryAi.summarizeFinal(anyString(), anyBoolean()))
                 .thenReturn(new SummaryAi.SummaryResult(List.of("요점"), List.of(new KeyConcept("프로세스", "설명"))));
         when(quizAi.generate(anyString(), anyInt(), anyInt(), any())).thenReturn(new QuizAi.QuizDraft(List.of(
-                new QuizAi.DraftQuestion("문제", List.of("A", "B", "C", "D"), 0, "해설", 1))));
+                new QuizAi.DraftQuestion("문제", List.of("A", "B", "C", "D"), 0, "해설", 1, "힌트"))));
 
         alice = testUsers.create("alice");
         bob = testUsers.create("bob");
@@ -142,7 +142,7 @@ class GroupDeleteApiTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM study_groups WHERE id = ?", Integer.class, demoGroup)).isOne();
     }
 
-    /** 문서 업로드(→ 원본·페이지·조각) + 요약 + 퀴즈 + 풀이(→ 답) + 채팅 기록. 문서 id를 돌려준다 */
+    /** 문서 업로드(→ 원본·페이지·조각) + 요약 + 퀴즈 + 힌트 + 풀이(→ 답) + 채팅 기록. 문서 id를 돌려준다 */
     private long fillDocument(Long group, User user) throws Exception {
         String token = testUsers.bearer(user);
         String body = mockMvc.perform(multipart("/api/groups/{g}/documents", group)
@@ -160,6 +160,9 @@ class GroupDeleteApiTest {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         long quizId = Long.parseLong(quiz.replaceAll("^\\{\"id\":(\\d+).*", "$1"));
+        Long questionId = jdbc.queryForObject("SELECT id FROM quiz_questions WHERE quiz_id = ?", Long.class, quizId);
+        mockMvc.perform(post("/api/quizzes/{q}/questions/{id}/hint", quizId, questionId).header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk());
         mockMvc.perform(post("/api/quizzes/{id}/attempts", quizId).header(HttpHeaders.AUTHORIZATION, token)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"answers\":[]}"))
                 .andExpect(status().isCreated());
@@ -181,6 +184,9 @@ class GroupDeleteApiTest {
         queries.put("quiz_answers", """
                 SELECT COUNT(*) FROM quiz_answers qa JOIN quiz_attempts a ON a.id = qa.attempt_id
                 JOIN quizzes z ON z.id = a.quiz_id WHERE z.document_id = ?""");
+        queries.put("quiz_help_usages", """
+                SELECT COUNT(*) FROM quiz_help_usages h JOIN quiz_questions q ON q.id = h.question_id
+                JOIN quizzes z ON z.id = q.quiz_id WHERE z.document_id = ?""");
         queries.put("chat_messages", "SELECT COUNT(*) FROM chat_messages WHERE document_id = ?");
         Map<String, Integer> result = new LinkedHashMap<>();
         queries.forEach((table, sql) -> result.put(table, jdbc.queryForObject(sql, Integer.class, documentId)));

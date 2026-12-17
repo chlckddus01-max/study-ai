@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -52,13 +53,14 @@ public class QuizService {
     private final GroupAccess groupAccess;
     private final UserRepository userRepository;
     private final QuizAi ai;
+    private final QuizHelpService helpService;
     private final TransactionTemplate tx;
     private final int minChunkChars;
 
     public QuizService(DocumentChunkRepository chunkRepository, QuizRepository quizRepository,
                        QuizQuestionRepository questionRepository, QuizAttemptRepository attemptRepository,
                        QuizAnswerRepository answerRepository, DocumentAccess documentAccess, GroupAccess groupAccess,
-                       UserRepository userRepository, QuizAi ai,
+                       UserRepository userRepository, QuizAi ai, QuizHelpService helpService,
                        TransactionTemplate tx, @Value("${app.rag.min-chunk-chars}") int minChunkChars) {
         this.chunkRepository = chunkRepository;
         this.quizRepository = quizRepository;
@@ -69,6 +71,7 @@ public class QuizService {
         this.groupAccess = groupAccess;
         this.userRepository = userRepository;
         this.ai = ai;
+        this.helpService = helpService;
         this.tx = tx;
         this.minChunkChars = minChunkChars;
     }
@@ -99,7 +102,7 @@ public class QuizService {
                 DraftQuestion q = questions.get(i);
                 rows.add(new QuizQuestion(saved, i + 1, q.question().strip(),
                         q.options().stream().map(String::strip).toList(),
-                        q.answerIndex(), q.explanation().strip(), q.sourcePage()));
+                        q.answerIndex(), q.explanation().strip(), q.sourcePage(), q.hint().strip()));
             }
             questionRepository.saveAll(rows);
             return saved;
@@ -136,12 +139,23 @@ public class QuizService {
 
     // ── 풀기 ──
 
-    /** 푸는 화면용 문제와 보기. 정답·해설·근거 페이지는 넣지 않는다 */
+    /**
+     * 푸는 화면용 문제와 보기. 정답·해설·근거 페이지는 넣지 않는다.
+     * 힌트도 넣지 않고 "힌트가 있는지"만 알려 준다. 이번 풀이에서 이미 요청한 힌트·50:50만 다시 채워 준다
+     */
     public QuizView view(Long quizId, Long userId) {
         Quiz quiz = requireQuiz(quizId);
         Document doc = documentAccess.requireMember(quiz.getDocumentId(), userId);
-        List<QuestionView> questions = questionRepository.findByQuizIdOrderByOrderNo(quizId).stream()
-                .map(q -> new QuestionView(q.getId(), q.getOrderNo(), q.getQuestion(), q.getOptions()))
+        List<QuizQuestion> rows = questionRepository.findByQuizIdOrderByOrderNo(quizId);
+        Map<Long, Set<HelpKind>> used = helpService.pendingHelp(userId, rows.stream().map(QuizQuestion::getId).toList());
+        List<QuestionView> questions = rows.stream()
+                .map(q -> {
+                    Set<HelpKind> kinds = used.getOrDefault(q.getId(), Set.of());
+                    return new QuestionView(q.getId(), q.getOrderNo(), q.getQuestion(), q.getOptions(),
+                            q.getHint() != null,
+                            kinds.contains(HelpKind.HINT) ? q.getHint() : null,
+                            kinds.contains(HelpKind.FIFTY_FIFTY) ? QuizHelpService.removedOptions(q, userId) : null);
+                })
                 .toList();
         return new QuizView(quiz.getId(), doc.getId(), doc.getFileName(), quiz.getQuestionCount(), questions);
     }
@@ -161,26 +175,41 @@ public class QuizService {
             }
         }
 
-        List<QuestionResult> results = grade(questions, selected);
-        int finalScore = (int) results.stream().filter(QuestionResult::correct).count();
-        QuizAttempt attempt = tx.execute(status -> {
-            QuizAttempt saved = attemptRepository.save(new QuizAttempt(quiz, userId, finalScore, questions.size()));
+        // 점수는 힌트 사용과 상관없이 같다 (힌트는 "어디서 도움을 받았는지" 표시만)
+        int finalScore = (int) grade(questions, selected).stream().filter(QuestionResult::correct).count();
+        record Saved(QuizAttempt attempt, List<QuestionResult> results) {
+        }
+        Saved saved = tx.execute(status -> {
+            QuizAttempt attempt = attemptRepository.save(new QuizAttempt(quiz, userId, finalScore, questions.size()));
+            // 이번 풀이에서 받은 도움 기록을 이 제출에 묶고, 그 기록으로 문제별 힌트 사용을 표시한다
+            Map<Long, Set<HelpKind>> help = helpService.attachPending(userId, byId.keySet(), attempt.getId());
+            List<QuestionResult> results = grade(questions, selected, help);
             answerRepository.saveAll(results.stream()
-                    .map(r -> new QuizAnswer(saved, byId.get(r.questionId()), r.selectedIndex(), r.correct()))
+                    .map(r -> new QuizAnswer(attempt, byId.get(r.questionId()), r.selectedIndex(), r.correct(),
+                            r.hintUsed(), r.fiftyFiftyUsed()))
                     .toList());
-            return saved;
+            return new Saved(attempt, results);
         });
-        return new AttemptResult(attempt.getId(), quizId, quiz.getDocumentId(), finalScore, questions.size(), results);
+        return new AttemptResult(saved.attempt().getId(), quizId, quiz.getDocumentId(), finalScore, questions.size(),
+                saved.results());
     }
 
     /** 채점: 문제 순서대로 결과. 고르지 않았거나(요청에 없거나 null) 정답과 다르면 오답 */
     static List<QuestionResult> grade(List<QuizQuestion> questions, Map<Long, Integer> selected) {
+        return grade(questions, selected, Map.of());
+    }
+
+    /** help: 문제별로 받은 도움 (점수 계산에는 쓰지 않고 결과에 표시만) */
+    static List<QuestionResult> grade(List<QuizQuestion> questions, Map<Long, Integer> selected,
+                                      Map<Long, Set<HelpKind>> help) {
         List<QuestionResult> results = new ArrayList<>();
         for (QuizQuestion q : questions) {
             Integer choice = selected.get(q.getId());
             boolean correct = choice != null && choice == q.getAnswerIndex();
+            Set<HelpKind> kinds = help.getOrDefault(q.getId(), Set.of());
             results.add(new QuestionResult(q.getId(), q.getOrderNo(), q.getQuestion(), q.getOptions(), choice,
-                    q.getAnswerIndex(), correct, q.getExplanation(), q.getSourcePage()));
+                    q.getAnswerIndex(), correct, q.getExplanation(), q.getSourcePage(),
+                    kinds.contains(HelpKind.HINT), kinds.contains(HelpKind.FIFTY_FIFTY)));
         }
         return results;
     }

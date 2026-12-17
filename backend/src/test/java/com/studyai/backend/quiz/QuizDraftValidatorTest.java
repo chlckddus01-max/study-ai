@@ -39,6 +39,20 @@ class QuizDraftValidatorTest {
     }
 
     @Test
+    void hintMustExistAndMustNotContainTheAnswerOption() {
+        List<String> options = List.of("기본키는 NULL일 수 없다", "외래키는 항상 유일하다", "후보키는 하나뿐이다", "슈퍼키는 최소성을 가진다");
+        QuizDraft draft = new QuizDraft(List.of(
+                QuizDrafts.withHint(options, 0, "기본키에 어떤 제약이 걸리는지 떠올려 보세요"),   // 통과
+                QuizDrafts.withHint(options, 0, "  "),                                           // 빈 힌트
+                QuizDrafts.withHint(options, 0, "정답은 기본키는 null일 수 없다."),               // 띄어쓰기·대소문자·마침표만 다름
+                QuizDrafts.withHint(List.of("3", "4", "5", "6"), 0, "3단계 과정을 생각해 보세요") // 한 글자 정답은 검사 안 함
+        ));
+        assertThat(QuizDraftValidator.problems(draft, 4, 3)).containsExactly(
+                "2번 문제: hint가 비어 있다",
+                "3번 문제: hint에 정답 보기 문장이 그대로 들어 있다. 정답을 말하지 말고 생각할 방향만 알려 줘라");
+    }
+
+    @Test
     void missingQuestionsArray() {
         assertThat(QuizDraftValidator.problems(new QuizDraft(null), 5, 3)).containsExactly("questions 배열이 없다");
     }

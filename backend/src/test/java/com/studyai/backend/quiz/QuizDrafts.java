@@ -21,6 +21,11 @@ final class QuizDrafts {
     }
 
     static DraftQuestion question(int i, List<String> options, Integer answerIndex, Integer sourcePage) {
-        return new DraftQuestion("문제 " + (i + 1), options, answerIndex, "해설 " + (i + 1), sourcePage);
+        return new DraftQuestion("문제 " + (i + 1), options, answerIndex, "해설 " + (i + 1), sourcePage,
+                "힌트 " + (i + 1));
+    }
+
+    static DraftQuestion withHint(List<String> options, int answerIndex, String hint) {
+        return new DraftQuestion("문제", options, answerIndex, "해설", 1, hint);
     }
 }

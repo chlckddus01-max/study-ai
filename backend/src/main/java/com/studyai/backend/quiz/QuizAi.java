@@ -30,7 +30,7 @@ public class QuizAi {
     }
 
     public record DraftQuestion(String question, List<String> options, Integer answerIndex,
-                                String explanation, Integer sourcePage) {
+                                String explanation, Integer sourcePage, String hint) {
     }
 
     private final ChatClient chatClient;
@@ -47,6 +47,8 @@ public class QuizAi {
                 + "- answerIndex: 정답 보기의 위치. 0, 1, 2, 3 중 하나 (0이 첫 번째 보기)\n"
                 + "- explanation: 왜 그 보기가 정답인지 자료에 근거한 해설 1~2문장\n"
                 + "- sourcePage: 근거가 된 쪽 번호. 자료의 [N쪽] 표시 중 하나 (1~" + pageCount + ")\n"
+                + "- hint: 막힌 사람에게 줄 한 문장 힌트. 떠올려야 할 개념이나 생각할 방향만 알려 주고, "
+                + "정답 보기의 문장이나 정답 단어를 그대로 쓰지 않는다\n"
                 + "정답 위치가 한쪽으로 몰리지 않게 섞어라.\n"
                 + (feedback == null ? "" : "\n이전 응답에 다음 문제가 있었다. 고쳐서 다시 만들어라:\n" + feedback + "\n")
                 + "\n---\n" + material;

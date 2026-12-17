@@ -18,7 +18,7 @@ import org.hibernate.type.SqlTypes;
 
 import java.util.List;
 
-/** 퀴즈 문제 하나 → quiz_questions. 정답(answerIndex)과 해설은 제출 전 응답에 절대 넣지 않는다 */
+/** 퀴즈 문제 하나 → quiz_questions. 정답(answerIndex)과 해설은 제출 전 응답에 절대 넣지 않는다. 힌트도 요청한 사람에게만 따로 준다 */
 @Entity
 @Table(name = "quiz_questions",
         uniqueConstraints = @UniqueConstraint(name = "uk_quiz_questions_quiz_order", columnNames = {"quiz_id", "order_no"}))
@@ -53,8 +53,18 @@ public class QuizQuestion {
     @Column(nullable = false)
     private int sourcePage;          // 근거 페이지 (1부터)
 
+    /** 한 문장 힌트. 힌트 기능 전에 만든 문제는 null → 글 힌트 없이 50:50만 */
+    @Column(columnDefinition = "text")
+    private String hint;
+
     public QuizQuestion(Quiz quiz, int orderNo, String question, List<String> options,
                         int answerIndex, String explanation, int sourcePage) {
+        this(quiz, orderNo, question, options, answerIndex, explanation, sourcePage, null);
+    }
+
+    public QuizQuestion(Quiz quiz, int orderNo, String question, List<String> options,
+                        int answerIndex, String explanation, int sourcePage, String hint) {
+        this.hint = hint;
         this.quiz = quiz;
         this.orderNo = orderNo;
         this.question = question;

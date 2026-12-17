@@ -48,11 +48,34 @@ final class QuizDraftValidator {
                 problems.add(no + "answerIndex는 0~3이어야 한다");
             }
             if (isBlank(q.explanation())) problems.add(no + "explanation이 비어 있다");
+            if (isBlank(q.hint())) {
+                problems.add(no + "hint가 비어 있다");
+            } else if (hintRevealsAnswer(q)) {
+                problems.add(no + "hint에 정답 보기 문장이 그대로 들어 있다. 정답을 말하지 말고 생각할 방향만 알려 줘라");
+            }
             if (q.sourcePage() == null || q.sourcePage() < 1 || q.sourcePage() > pageCount) {
                 problems.add(no + "sourcePage는 1~" + pageCount + " 사이여야 한다");
             }
         }
         return problems;
+    }
+
+    /**
+     * 힌트가 정답 보기를 그대로 담고 있는지. 띄어쓰기·마침표·대소문자 차이는 무시하고 비교한다
+     * ("기본키는 NULL일 수 없다." 와 "기본키는 null일 수 없다"는 같은 문장).
+     * 정답 보기가 한 글자("3", "예")면 다른 낱말 속에도 흔히 들어 있어 검사하지 않는다.
+     */
+    static boolean hintRevealsAnswer(DraftQuestion q) {
+        if (q.options() == null || q.answerIndex() == null
+                || q.answerIndex() < 0 || q.answerIndex() >= q.options().size()) {
+            return false; // 보기·정답 번호 오류는 위에서 따로 잡는다
+        }
+        String answer = normalize(q.options().get(q.answerIndex()));
+        return answer.length() >= 2 && normalize(q.hint()).contains(answer);
+    }
+
+    private static String normalize(String s) {
+        return s == null ? "" : s.replaceAll("[\\s.。]", "").toLowerCase();
     }
 
     private static boolean isBlank(String s) {

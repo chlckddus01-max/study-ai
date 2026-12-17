@@ -27,7 +27,20 @@ public final class QuizResponses {
                            List<QuestionView> questions) {
     }
 
-    public record QuestionView(Long id, int orderNo, String question, List<String> options) {
+    /**
+     * 문제 하나. hasHint: 글 힌트가 있는 문제인지(없으면 화면이 "힌트 보기" 버튼을 숨긴다).
+     * hint·removedOptions: 이번 풀이에서 이미 요청한 도움이면 다시 채워 준다(새로고침해도 받은 힌트가 그대로 보이게). 아니면 null
+     */
+    public record QuestionView(Long id, int orderNo, String question, List<String> options,
+                               boolean hasHint, String hint, List<Integer> removedOptions) {
+    }
+
+    /** 글 힌트 */
+    public record HintResponse(Long questionId, String hint) {
+    }
+
+    /** 50:50: 지울 오답 보기 번호 2개 (0~3, 작은 순) */
+    public record FiftyFiftyResponse(Long questionId, List<Integer> removedOptions) {
     }
 
     /** 제출 결과: 점수 + 문제별 정답·내 답·해설·근거 페이지 */
@@ -37,6 +50,7 @@ public final class QuizResponses {
 
     public record QuestionResult(Long questionId, int orderNo, String question, List<String> options,
                                  Integer selectedIndex, int answerIndex, boolean correct,
-                                 String explanation, int sourcePage) {
+                                 String explanation, int sourcePage,
+                                 boolean hintUsed, boolean fiftyFiftyUsed) {
     }
 }
