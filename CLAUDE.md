@@ -63,6 +63,7 @@ study-ai/
 - 완료 (2026-12-17): 퀴즈 힌트 (처음 50:50 버전 배포 후 같은 날 두 단계 힌트로 교체). `quiz_questions.hint`(생성 때 한 문장, 정답 보기 문장 포함 시 검사 실패), `POST .../questions/{id}/hint`(1단계)·`.../source-hint`(2단계 근거 페이지), 기록 `quiz_hint_requests`(level 1/2, attempt_id null → 제출 때 묶음) → `quiz_answers.hint_level`(integer 0~2), 학습 현황 `hintRate`. 힌트 없는 예전 문제는 2단계만. 폰은 `PdfSheet`(바텀 시트), 컴퓨터는 새 탭. 설명은 README "두 단계 힌트"
 - 주의: enum 칸은 Hibernate가 CHECK 제약을 만들고 ddl-auto가 고치지 않는다 → 값이 늘 수 있는 칸은 숫자나 문자열(비 enum)로. 운영 DB에 안 쓰는 것: `quiz_help_usages` 표, `quiz_answers.hint_used`·`fifty_fifty_used` (50:50 버전 잔재, 기본값 false라 무해)
 - 배포 (2026-12-17): 퀴즈 힌트 반영 (push `a4cb164`, CI 통과). 운영 DB에 ddl-auto가 `quiz_questions.hint`·`quiz_answers.hint_used/fifty_fifty_used`·`quiz_help_usages` 추가. 새 버전 확인: `GET /api/groups/1/stats` 응답에 `hintRate`, 기존 퀴즈 3·4는 `hasHint: false`(50:50만)
+- 배포 (2026-12-17): 두 단계 힌트 반영 (push `bdc43d0`, CI 통과). 운영 DB에 ddl-auto가 `quiz_answers.hint_level`·`quiz_hint_requests` 추가. 새 버전 확인: `GET /api/quizzes/3` 문제에 `hintPage`(이전 버전은 `removedOptions`), 프론트 번들에 "source-hint"
 - 다음: 추가 기능 검토
 - git 저장소 초기화 완료 (main 브랜치, 2026-12-03 첫 커밋)
 
