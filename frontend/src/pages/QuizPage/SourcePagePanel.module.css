@@ -1,0 +1,152 @@
+/* 머리말 + 페이지 한 장이 주어진 높이를 꽉 채운다 */
+.panel {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 4px 0 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-sidebar);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.pageLabel {
+  flex-shrink: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.docName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.zoom {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.zoomButton {
+  width: 30px;
+  height: 30px;
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 15px;
+  color: var(--ink-2);
+}
+
+.zoomButton:disabled {
+  color: var(--disabled);
+}
+
+.zoomValue {
+  min-width: 42px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.close {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.close:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px;
+}
+
+.pageWrap {
+  width: fit-content;
+  margin: 0 auto;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(30 36 48 / 0.12);
+}
+
+/* 빈 종이 (받는 중, 그리는 중) */
+.paper {
+  max-width: 100%;
+  aspect-ratio: 595 / 842; /* A4 비율 */
+  margin: 0 auto;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(30 36 48 / 0.12);
+}
+
+.loading {
+  position: relative;
+}
+
+.loadingText {
+  position: absolute;
+  top: 40%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.message {
+  padding: 40px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.retry {
+  margin-top: 10px;
+  min-height: var(--tap-min);
+  padding: 6px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 13px;
+  color: var(--ink);
+}
+
+@media (max-width: 767.98px) {
+  .body {
+    padding: 12px;
+  }
+}

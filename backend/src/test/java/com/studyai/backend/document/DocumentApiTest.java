@@ -198,6 +198,29 @@ class DocumentApiTest {
     }
 
     @Test
+    void servesRequestedByteRangeOnly() throws Exception {
+        byte[] pdf = pdf("Range test");
+        String body = mockMvc.perform(multipart("/api/groups/{groupId}/documents", groupId).file(pdfFile("range.pdf", pdf)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long id = Long.parseLong(body.replaceAll(".*\"id\":(\\d+).*", "$1"));
+
+        // 전체 요청: 부분 요청이 된다고 알린다
+        mockMvc.perform(get("/api/documents/{id}/file", id))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Accept-Ranges", "bytes"));
+        // 앞 100바이트만: 206 + 그 부분만
+        byte[] part = mockMvc.perform(get("/api/documents/{id}/file", id).header("Range", "bytes=0-99"))
+                .andExpect(status().isPartialContent())
+                .andExpect(header().string("Content-Range", "bytes 0-99/" + pdf.length))
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(part).isEqualTo(java.util.Arrays.copyOfRange(pdf, 0, 100));
+        // 파일보다 뒤를 요청하면 416
+        mockMvc.perform(get("/api/documents/{id}/file", id).header("Range", "bytes=" + (pdf.length + 10) + "-"))
+                .andExpect(status().isRequestedRangeNotSatisfiable());
+    }
+
+    @Test
     void controlCharactersInExtractedTextAreRemoved() {
         // 실제 사례: 암호화된 기출문제 PDF에서 NUL(0x00)이 섞여 나와 PostgreSQL 저장이 실패 → FAILED로 표시됐다
         assertThat(PdfTextExtractor.normalize("Process\u0000 and\u0007 Thread\u001F\nnext\tline"))

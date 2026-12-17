@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 import type { MouseEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../../api/client'
+import { apiUrl } from '../../api/config'
 import { fetchHint, fetchQuiz, fetchSourceHint, submitQuiz } from '../../api/quizApi'
 import type { QuizResult, QuizView } from '../../types/api'
 import { Skeleton, WakeNotice } from '../../components/Loading/Loading'
+import { useLoadedPdf } from '../../pdf/useLoadedPdf'
 import PdfSheet from './PdfSheet'
-import SourcePdf from './SourcePdf'
+import SourcePagePanel from './SourcePagePanel'
 import QuizResultView from './QuizResultView'
 import styles from './QuizPage.module.css'
 
@@ -37,12 +39,13 @@ function QuizPage() {
   const [hintPages, setHintPages] = useState<(number | null)[]>([])
   const [isHintLoading, setIsHintLoading] = useState(false) // 요청 중에는 버튼을 막는다 (두 번 누르기 방지)
   const [hintError, setHintError] = useState<string | null>(null)
-  // 근거 PDF 보기. null이면 닫힘
-  // sourcePage: 힌트가 알려 준 근거 페이지, page: 지금 보고 있는 페이지(앞뒤로 넘길 수 있음),
-  // highlightKey: 열 때마다 1씩 올려 그 페이지를 한 번 깜박인다
-  const [pdf, setPdf] = useState<{ sourcePage: number; page: number; highlightKey: number } | null>(null)
-  // 넓은 화면(1024px 이상)이면 왼쪽 칸에, 아니면 아래에서 올라오는 창에 PDF를 연다
+  // 근거 페이지 창에 보여 줄 페이지 번호. null이면 닫힘
+  const [openPage, setOpenPage] = useState<number | null>(null)
+  // 화면 폭 768px 이상이면 퀴즈 오른쪽 칸에, 폰(768px 미만)은 아래에서 올라오는 창에 연다
   const isWide = useIsWide()
+  // 근거 PDF: 힌트를 처음 누를 때 한 번만 받고, 이 퀴즈 화면에 있는 동안 계속 다시 쓴다 (창을 닫았다 열어도 다시 안 받음).
+  // 훅은 return보다 앞에서 항상 불러야 해서, 퀴즈가 오기 전에는 빈 주소로 부르고 load()도 하지 않는다
+  const sourcePdf = useLoadedPdf(quiz ? apiUrl(`/api/documents/${quiz.documentId}/file`) : '')
 
   useEffect(() => {
     let ignore = false
@@ -123,6 +126,9 @@ function QuizPage() {
     if (!quiz || nextHintStep === null) return
     const index = current // 응답이 오기 전에 다른 문제로 넘어가도, 요청한 문제 칸에 넣는다
     const questionId = quiz.questions[index].id
+    // 힌트를 처음 누를 때 PDF를 미리 받기 시작한다 → 2단계(근거 페이지)를 누를 때쯤이면 이미 준비돼 있다.
+    // 두 번째부터는 아무 일도 하지 않는다 (한 번만 받음)
+    sourcePdf.load()
     setIsHintLoading(true)
     setHintError(null)
     try {
@@ -132,6 +138,7 @@ function QuizPage() {
       } else {
         const res = await fetchSourceHint(quiz.id, questionId)
         setHintPages((prev) => replaceAt(prev, index, res.sourcePage))
+        setOpenPage(res.sourcePage) // 2단계: 근거 페이지를 바로 연다
       }
     } catch (e) {
       setHintError(e instanceof ApiError ? e.message : '힌트를 불러오지 못했어요.')
@@ -141,15 +148,16 @@ function QuizPage() {
   }
 
   // "PDF ○쪽 다시 보기" 링크를 눌렀을 때: 새 탭으로 가지 않고 같은 화면에서 연다 (퀴즈와 PDF를 오가지 않게).
-  // 넓은 화면은 왼쪽 칸, 폰·태블릿은 아래에서 올라오는 창 (어느 쪽인지는 isWide가 정한다).
+  // 768px 이상은 오른쪽 칸, 폰은 아래에서 올라오는 창 (어느 쪽인지는 isWide가 정한다).
   // Ctrl/⌘/Shift를 누르고 클릭하면 브라우저 기본 동작대로 새 탭·새 창에 열리게 둔다 (링크 주소는 그대로 있다)
   function openSourcePage(e: MouseEvent<HTMLAnchorElement>, page: number) {
     if (e.ctrlKey || e.metaKey || e.shiftKey) return
     e.preventDefault()
-    setPdf((prev) => ({ sourcePage: page, page, highlightKey: (prev?.highlightKey ?? 0) + 1 }))
+    sourcePdf.load() // 새로고침 뒤 받은 힌트로 바로 여는 경우 (이미 받았으면 아무 일 없음)
+    setOpenPage(page)
   }
 
-  const closePdf = () => setPdf(null)
+  const closePdf = () => setOpenPage(null)
 
   // 다른 문제로 이동 (힌트 오류 문구는 그 문제에만 해당하므로 지운다)
   function goTo(index: number) {
@@ -187,19 +195,18 @@ function QuizPage() {
     setResult(null)
   }
 
-  // PDF 내용 (왼쪽 칸과 아래 창이 같은 것을 쓴다)
-  const sourcePdf = pdf && (
-    <SourcePdf
-      documentId={quiz.documentId}
+  // 근거 페이지 한 장 (오른쪽 칸과 아래 창이 같은 것을 쓴다)
+  const sourcePanel = openPage !== null && (
+    <SourcePagePanel
       documentName={quiz.documentName}
-      sourcePage={pdf.sourcePage}
-      page={pdf.page}
-      onPageChange={(page) => setPdf((prev) => (prev ? { ...prev, page } : prev))}
-      highlightKey={pdf.highlightKey}
+      page={openPage}
+      pdf={sourcePdf.doc}
+      status={sourcePdf.status}
+      onRetry={sourcePdf.load}
       onClose={closePdf}
     />
   )
-  const isSplit = pdf !== null && isWide // 왼쪽 PDF + 오른쪽 퀴즈 두 칸
+  const isSplit = openPage !== null && isWide // 왼쪽 퀴즈 + 오른쪽 근거 페이지 두 칸
 
   return (
     <div className={isSplit ? `${styles.page} ${styles.pageSplit}` : styles.page}>
@@ -211,7 +218,6 @@ function QuizPage() {
       </header>
 
       <div className={isSplit ? styles.split : undefined}>
-        {isSplit && <aside className={styles.pdfPane}>{sourcePdf}</aside>}
         <div className={isSplit ? styles.quizPane : undefined}>
           <main className={styles.main}>
             {result ? (
@@ -334,20 +340,22 @@ function QuizPage() {
             )}
           </main>
         </div>
+        {/* 오른쪽 칸: 근거 페이지. 퀴즈(왼쪽)는 그대로 남아 있어서 고른 답·진행 상태가 바뀌지 않는다 */}
+        {isSplit && <aside className={styles.pdfPane}>{sourcePanel}</aside>}
       </div>
 
-      {pdf && !isWide && (
-        <PdfSheet label={`${quiz.documentName} 근거 ${pdf.sourcePage}쪽`} onClose={closePdf}>
-          {sourcePdf}
+      {openPage !== null && !isWide && (
+        <PdfSheet label={`${quiz.documentName} 근거 ${openPage}쪽`} onClose={closePdf}>
+          {sourcePanel}
         </PdfSheet>
       )}
     </div>
   )
 }
 
-// 화면 폭이 1024px 이상인지. 창 크기가 바뀌면(브라우저 창 조절, 태블릿 회전) 다시 계산한다.
-// matchMedia: CSS 미디어쿼리와 같은 조건을 JS에서 검사한다 (tokens.css의 태블릿 기준 1023.98px와 같은 숫자)
-const WIDE_QUERY = '(min-width: 1024px)'
+// 화면 폭이 768px 이상(폰이 아님)인지. 창 크기가 바뀌면(브라우저 창 조절, 태블릿 회전) 다시 계산한다.
+// matchMedia: CSS 미디어쿼리와 같은 조건을 JS에서 검사한다 (tokens.css의 폰 기준 767.98px와 같은 숫자)
+const WIDE_QUERY = '(min-width: 768px)'
 
 function useIsWide() {
   const [isWide, setIsWide] = useState(() => window.matchMedia(WIDE_QUERY).matches)

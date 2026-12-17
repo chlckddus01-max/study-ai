@@ -2,8 +2,8 @@
   min-height: 100vh;
 }
 
-/* ── 넓은 화면에서 근거 PDF를 열었을 때: 왼쪽 PDF + 오른쪽 퀴즈 (문서 화면과 같은 배치) ──
-   화면 높이에 딱 맞추고, PDF와 퀴즈가 각자 따로 스크롤된다 */
+/* ── 768px 이상에서 근거 페이지를 열었을 때: 왼쪽 퀴즈 + 오른쪽 근거 페이지 ──
+   화면 높이에 딱 맞추고, 퀴즈와 PDF가 각자 따로 스크롤된다 */
 .pageSplit {
   height: 100vh;
   height: 100dvh;
@@ -15,13 +15,13 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(440px, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 44%);
 }
 
 .pdfPane {
   min-height: 0;
   min-width: 0;
-  border-right: 1px solid var(--border);
+  border-left: 1px solid var(--border);
 }
 
 .quizPane {

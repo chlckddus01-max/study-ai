@@ -35,8 +35,12 @@ public class CorsConfig {
         config.setAllowedOriginPatterns(trimmed());
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         // Authorization: 로그인 토큰을 담는 헤더. 허용하지 않으면 브라우저가 토큰을 붙인 요청을 막는다
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));
-        config.setExposedHeaders(List.of("Content-Disposition")); // PDF 파일명 헤더를 프론트에서 읽을 수 있게
+        // Range: PDF를 부분씩 받는 요청 헤더 (pdf.js가 큰 PDF에서 필요한 부분만 요청)
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "Range"));
+        // 다른 주소(Vercel)의 화면 JS는 기본으로 몇몇 응답 헤더만 읽을 수 있다. pdf.js가 "부분 요청이 되는 서버인지"
+        // 판단하려면 Accept-Ranges·Content-Length·Content-Range·Content-Encoding을 읽어야 해서 열어 준다
+        config.setExposedHeaders(List.of("Content-Disposition", "Accept-Ranges", "Content-Length", "Content-Range",
+                "Content-Encoding"));
         config.setMaxAge(3600L); // 사전 요청(OPTIONS) 결과를 브라우저가 1시간 기억
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
