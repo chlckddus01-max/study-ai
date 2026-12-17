@@ -22,7 +22,7 @@ public record GroupStats(Long groupId, LocalDateTime recentSince, List<MemberSta
 
     /**
      * quizCount: 푼 퀴즈 수(같은 퀴즈를 여러 번 풀어도 1), attemptCount: 제출 횟수, questionCount: AI에게 한 질문 수.
-     * hintRate: 제출한 문제 중 글 힌트나 50:50을 쓴 문제의 비율(반올림한 정수 %). 푼 문제가 없으면 null
+     * hintRate: 제출한 문제 중 힌트를 한 단계라도 받은 문제의 비율(반올림한 정수 %). 푼 문제가 없으면 null
      */
     public record Activity(long quizCount, long attemptCount, Integer averageScore, long questionCount,
                            Integer hintRate) {

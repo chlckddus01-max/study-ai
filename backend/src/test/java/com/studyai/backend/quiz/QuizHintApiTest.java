@@ -1,6 +1,5 @@
 package com.studyai.backend.quiz;
 
-import com.jayway.jsonpath.JsonPath;
 import com.studyai.backend.document.Document;
 import com.studyai.backend.document.DocumentRepository;
 import com.studyai.backend.group.GroupResponses;
@@ -23,19 +22,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.not;
-import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** 퀴즈 도움: 글 힌트와 50:50. 정답은 제출 전에 내려주지 않고, 사용 기록은 서버가 제출에 묶는다 */
+/** 퀴즈 힌트 두 단계: 1단계 글 힌트, 2단계 근거 페이지. 정답은 제출 전에 내려주지 않고, 사용 기록은 서버가 제출에 묶는다 */
 @SpringBootTest(properties = "GEMINI_API_KEY=test-dummy-key")
 @AutoConfigureMockMvc
 @Transactional
-class QuizHelpApiTest {
+class QuizHintApiTest {
 
     @Autowired
     MockMvc mockMvc;
@@ -89,7 +85,7 @@ class QuizHelpApiTest {
                 .andExpect(jsonPath("$.questions[0].hint").doesNotExist())
                 .andExpect(jsonPath("$.questions[2].hasHint").value(false))
                 .andReturn().getResponse().getContentAsString();
-        assertThat(body).doesNotContain("힌트 1", "answerIndex");
+        assertThat(body).doesNotContain("힌트 1", "answerIndex", "sourcePage");
     }
 
     @Test
@@ -102,57 +98,52 @@ class QuizHelpApiTest {
 
         submit(a, 0, 1, 2)
                 .andExpect(jsonPath("$.score").value(3)) // 점수는 그대로
-                .andExpect(jsonPath("$.results[0].hintUsed").value(true))
-                .andExpect(jsonPath("$.results[0].fiftyFiftyUsed").value(false))
-                .andExpect(jsonPath("$.results[1].hintUsed").value(false));
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM quiz_help_usages WHERE question_id = ?",
+                .andExpect(jsonPath("$.results[0].hintLevel").value(1))
+                .andExpect(jsonPath("$.results[1].hintLevel").value(0));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM quiz_hint_requests WHERE question_id = ?",
                 Integer.class, questionIds.get(0))).isOne();
 
         // 다시 풀기: 이전 풀이에서 쓴 힌트는 새 풀이에 넘어오지 않는다
         view(a).andExpect(jsonPath("$.questions[0].hint").doesNotExist());
-        submit(a, 0, 1, 2).andExpect(jsonPath("$.results[0].hintUsed").value(false));
+        submit(a, 0, 1, 2).andExpect(jsonPath("$.results[0].hintLevel").value(0));
         assertThat(jdbc.queryForList("""
-                SELECT qa.hint_used FROM quiz_answers qa JOIN quiz_attempts t ON t.id = qa.attempt_id
-                WHERE qa.question_id = ? ORDER BY t.id""", Boolean.class, questionIds.get(0)))
-                .containsExactly(true, false);
+                SELECT qa.hint_level FROM quiz_answers qa JOIN quiz_attempts t ON t.id = qa.attempt_id
+                WHERE qa.question_id = ? ORDER BY t.id""", Integer.class, questionIds.get(0)))
+                .containsExactly(1, 0);
     }
 
     @Test
-    void fiftyFiftyRemovesTwoWrongOptionsAndAlwaysTheSameTwo() throws Exception {
-        for (int i = 0; i < 3; i++) {
-            String body = help(a, i, "fifty-fifty")
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.removedOptions", hasSize(2)))
-                    .andExpect(jsonPath("$.removedOptions", not(hasItem(i)))) // 문제 i의 정답은 i번 보기
-                    .andReturn().getResponse().getContentAsString();
-            List<Integer> first = JsonPath.read(body, "$.removedOptions");
-            // 여러 번 요청해도 같은 2개 → 지워진 보기를 모아 정답을 알아낼 수 없다
-            for (int repeat = 0; repeat < 3; repeat++) {
-                help(a, i, "fifty-fifty").andExpect(jsonPath("$.removedOptions").value(first));
-            }
-            view(a).andExpect(jsonPath("$.questions[" + i + "].removedOptions").value(first));
-        }
-        submit(a, 0, null, null)
-                .andExpect(jsonPath("$.results[0].fiftyFiftyUsed").value(true))
-                .andExpect(jsonPath("$.results[2].fiftyFiftyUsed").value(true))
-                .andExpect(jsonPath("$.results[2].hintUsed").value(false));
+    void secondStepGivesTheSourcePageAndRaisesTheLevel() throws Exception {
+        help(a, 0, "hint").andExpect(status().isOk());
+        help(a, 0, "source-hint").andExpect(status().isOk())
+                .andExpect(jsonPath("$.sourcePage").value(1))
+                .andExpect(jsonPath("$.answerIndex").doesNotExist());
+        view(a).andExpect(jsonPath("$.questions[0].hint").value("힌트 1"))
+                .andExpect(jsonPath("$.questions[0].hintPage").value(1))
+                .andExpect(jsonPath("$.questions[1].hintPage").doesNotExist());
+
+        submit(a, 0, 1, 2)
+                .andExpect(jsonPath("$.score").value(3))
+                .andExpect(jsonPath("$.results[0].hintLevel").value(2));
     }
 
     @Test
-    void oldQuestionWithoutHintOnlyOffersFiftyFifty() throws Exception {
-        help(a, 2, "hint").andExpect(status().isNotFound());
-        help(a, 2, "fifty-fifty").andExpect(status().isOk());
-        submit(a, 0, 1, 2).andExpect(jsonPath("$.results[2].hintUsed").value(false));
+    void oldQuestionWithoutHintOnlyOffersTheSourcePage() throws Exception {
+        help(a, 2, "hint").andExpect(status().isNotFound()); // AI를 새로 부르지 않는다
+        help(a, 2, "source-hint").andExpect(status().isOk()).andExpect(jsonPath("$.sourcePage").value(1));
+        view(a).andExpect(jsonPath("$.questions[2].hint").doesNotExist())
+                .andExpect(jsonPath("$.questions[2].hintPage").value(1));
+        submit(a, 0, 1, 2).andExpect(jsonPath("$.results[2].hintLevel").value(2));
     }
 
     @Test
     void unknownQuestionIs404AndOutsiderIs403() throws Exception {
         mockMvc.perform(post("/api/quizzes/{q}/questions/{id}/hint", quizId, 999999).header(HttpHeaders.AUTHORIZATION, a))
                 .andExpect(status().isNotFound());
-        mockMvc.perform(post("/api/quizzes/{q}/questions/{id}/fifty-fifty", 999999, questionIds.get(0))
+        mockMvc.perform(post("/api/quizzes/{q}/questions/{id}/source-hint", 999999, questionIds.get(0))
                 .header(HttpHeaders.AUTHORIZATION, a)).andExpect(status().isNotFound());
         help(testUsers.newBearer(), 0, "hint").andExpect(status().isForbidden());
-        help(testUsers.newBearer(), 0, "fifty-fifty").andExpect(status().isForbidden());
+        help(testUsers.newBearer(), 0, "source-hint").andExpect(status().isForbidden());
     }
 
     private ResultActions view(String bearer) throws Exception {

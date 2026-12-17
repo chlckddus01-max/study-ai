@@ -147,10 +147,10 @@ class GroupStatsApiTest {
     @Test
     void hintRateIsShareOfSubmittedQuestionsWithHelp() throws Exception {
         String aliceToken = testUsers.bearer(alice);
-        // alice: 4문제 중 1번은 글 힌트, 2번은 50:50 → 2/4 = 50%. bob: 도움 없이 → 0%
+        // alice: 4문제 중 1번은 글 힌트, 2번은 근거 페이지 힌트 → 2/4 = 50%. bob: 힌트 없이 → 0%
         mockMvc.perform(post("/api/quizzes/{q}/questions/{id}/hint", quiz.quizId(), quiz.questionIds().get(0))
                 .header(HttpHeaders.AUTHORIZATION, aliceToken)).andExpect(status().isOk());
-        mockMvc.perform(post("/api/quizzes/{q}/questions/{id}/fifty-fifty", quiz.quizId(), quiz.questionIds().get(1))
+        mockMvc.perform(post("/api/quizzes/{q}/questions/{id}/source-hint", quiz.quizId(), quiz.questionIds().get(1))
                 .header(HttpHeaders.AUTHORIZATION, aliceToken)).andExpect(status().isOk());
         submit(alice, 0, 1, 2, 3);
         submit(bob, 0, 1, 2, 3);

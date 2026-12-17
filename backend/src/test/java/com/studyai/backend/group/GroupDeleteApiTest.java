@@ -184,8 +184,8 @@ class GroupDeleteApiTest {
         queries.put("quiz_answers", """
                 SELECT COUNT(*) FROM quiz_answers qa JOIN quiz_attempts a ON a.id = qa.attempt_id
                 JOIN quizzes z ON z.id = a.quiz_id WHERE z.document_id = ?""");
-        queries.put("quiz_help_usages", """
-                SELECT COUNT(*) FROM quiz_help_usages h JOIN quiz_questions q ON q.id = h.question_id
+        queries.put("quiz_hint_requests", """
+                SELECT COUNT(*) FROM quiz_hint_requests h JOIN quiz_questions q ON q.id = h.question_id
                 JOIN quizzes z ON z.id = q.quiz_id WHERE z.document_id = ?""");
         queries.put("chat_messages", "SELECT COUNT(*) FROM chat_messages WHERE document_id = ?");
         Map<String, Integer> result = new LinkedHashMap<>();

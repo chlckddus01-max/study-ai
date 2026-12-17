@@ -4,8 +4,8 @@ import com.studyai.backend.auth.AuthUser;
 import com.studyai.backend.document.Document;
 import com.studyai.backend.document.DocumentAccess;
 import com.studyai.backend.quiz.QuizResponses.AttemptResult;
-import com.studyai.backend.quiz.QuizResponses.FiftyFiftyResponse;
 import com.studyai.backend.quiz.QuizResponses.HintResponse;
+import com.studyai.backend.quiz.QuizResponses.SourceHintResponse;
 import com.studyai.backend.quiz.QuizResponses.QuizSummary;
 import com.studyai.backend.quiz.QuizResponses.QuizView;
 import jakarta.validation.Valid;
@@ -30,7 +30,7 @@ import java.util.List;
 public class QuizController {
 
     private final QuizService quizService;
-    private final QuizHelpService helpService;
+    private final QuizHintService hintService;
     private final DocumentAccess documentAccess;
 
     /** 퀴즈 만들기. AI를 부르므로 수 초~수십 초 걸린다. 문제 수 기본 5, 최대 10 */
@@ -73,20 +73,20 @@ public class QuizController {
     }
 
     /**
-     * 글 힌트. 퀴즈 조회 응답에 넣지 않고 따로 받는다 → 서버가 "누가 어느 문제에서 힌트를 봤는지" 기록할 수 있다.
-     * 힌트가 없는 예전 문제는 404 (AI를 새로 부르지 않는다)
+     * 1단계 글 힌트. 퀴즈 조회 응답에 넣지 않고 따로 받는다 → 서버가 "누가 어느 문제에서 힌트를 봤는지" 기록할 수 있다.
+     * 힌트가 없는 예전 문제는 404 (AI를 새로 부르지 않는다. 화면은 2단계만 보여 준다)
      */
     @PostMapping("/api/quizzes/{quizId}/questions/{questionId}/hint")
     public HintResponse hint(@AuthenticationPrincipal AuthUser user, @PathVariable Long quizId,
                              @PathVariable Long questionId) {
-        return helpService.hint(quizId, questionId, user.id());
+        return hintService.hint(quizId, questionId, user.id());
     }
 
-    /** 50:50: 지울 오답 보기 번호 2개. 정답 번호는 알려 주지 않는다 (남은 두 보기 중 하나가 정답) */
-    @PostMapping("/api/quizzes/{quizId}/questions/{questionId}/fifty-fifty")
-    public FiftyFiftyResponse fiftyFifty(@AuthenticationPrincipal AuthUser user, @PathVariable Long quizId,
+    /** 2단계 근거 페이지 번호. 정답은 알려 주지 않고 "어디를 다시 읽으면 되는지"만 */
+    @PostMapping("/api/quizzes/{quizId}/questions/{questionId}/source-hint")
+    public SourceHintResponse sourceHint(@AuthenticationPrincipal AuthUser user, @PathVariable Long quizId,
                                          @PathVariable Long questionId) {
-        return helpService.fiftyFifty(quizId, questionId, user.id());
+        return hintService.sourceHint(quizId, questionId, user.id());
     }
 
     public record SubmitRequest(@NotNull(message = "answers가 필요해요") List<@Valid @NotNull AnswerRequest> answers) {

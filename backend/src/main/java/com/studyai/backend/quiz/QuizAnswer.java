@@ -37,22 +37,18 @@ public class QuizAnswer {
     @Column(nullable = false)
     private boolean correct;
 
-    // 이 문제를 풀 때 글 힌트 / 50:50을 썼는지. 점수에는 영향이 없고 결과 화면·학습 현황에 표시만 한다.
-    // 이미 있는 행에도 컬럼을 붙여야 해서 DB 기본값(false)을 둔다 (ddl-auto가 NOT NULL 컬럼을 추가할 때 기존 행을 false로 채움)
-    @Column(nullable = false, columnDefinition = "boolean not null default false")
-    private boolean hintUsed;
-
-    @Column(nullable = false, columnDefinition = "boolean not null default false")
-    private boolean fiftyFiftyUsed;
+    // 이 문제를 풀 때 받은 힌트 단계: 0 안 씀, 1 글 힌트, 2 근거 페이지까지. 점수에는 영향이 없고 결과 화면·학습 현황에 표시만 한다.
+    // 이미 있는 행에도 컬럼을 붙여야 해서 DB 기본값(0)을 둔다 (ddl-auto가 NOT NULL 컬럼을 추가할 때 기존 행을 0으로 채움)
+    @Column(nullable = false, columnDefinition = "smallint not null default 0")
+    private int hintLevel;
 
     public QuizAnswer(QuizAttempt attempt, QuizQuestion question, Integer selectedIndex, boolean correct) {
-        this(attempt, question, selectedIndex, correct, false, false);
+        this(attempt, question, selectedIndex, correct, 0);
     }
 
     public QuizAnswer(QuizAttempt attempt, QuizQuestion question, Integer selectedIndex, boolean correct,
-                      boolean hintUsed, boolean fiftyFiftyUsed) {
-        this.hintUsed = hintUsed;
-        this.fiftyFiftyUsed = fiftyFiftyUsed;
+                      int hintLevel) {
+        this.hintLevel = hintLevel;
         this.attempt = attempt;
         this.question = question;
         this.selectedIndex = selectedIndex;

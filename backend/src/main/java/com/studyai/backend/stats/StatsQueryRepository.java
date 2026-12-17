@@ -53,10 +53,10 @@ public class StatsQueryRepository {
                            MAX(submitted_at) AS last_at
                     FROM a GROUP BY user_id
                 ), h_sum AS (
-                    -- 힌트 사용률: 제출한 문제(quiz_answers 한 줄 = 문제 하나) 중 글 힌트나 50:50을 쓴 비율
+                    -- 힌트 사용률: 제출한 문제(quiz_answers 한 줄 = 문제 하나) 중 힌트를 한 단계라도 받은 비율
                     SELECT t.user_id,
-                           AVG(CASE WHEN qa.hint_used OR qa.fifty_fifty_used THEN 100.0 ELSE 0 END) AS help_pct,
-                           AVG(CASE WHEN qa.hint_used OR qa.fifty_fifty_used THEN 100.0 ELSE 0 END)
+                           AVG(CASE WHEN qa.hint_level > 0 THEN 100.0 ELSE 0 END) AS help_pct,
+                           AVG(CASE WHEN qa.hint_level > 0 THEN 100.0 ELSE 0 END)
                                FILTER (WHERE t.submitted_at >= :since) AS help_pct_recent
                     FROM quiz_answers qa
                         JOIN quiz_attempts t ON t.id = qa.attempt_id

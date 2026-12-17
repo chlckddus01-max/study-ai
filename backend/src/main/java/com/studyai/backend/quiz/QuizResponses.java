@@ -28,19 +28,20 @@ public final class QuizResponses {
     }
 
     /**
-     * 문제 하나. hasHint: 글 힌트가 있는 문제인지(없으면 화면이 "힌트 보기" 버튼을 숨긴다).
-     * hint·removedOptions: 이번 풀이에서 이미 요청한 도움이면 다시 채워 준다(새로고침해도 받은 힌트가 그대로 보이게). 아니면 null
+     * 문제 하나. hasHint: 1단계 글 힌트가 있는 문제인지(없으면 화면은 바로 2단계 근거 페이지 힌트로).
+     * hint·hintPage: 이번 풀이에서 이미 받은 힌트면 다시 채워 준다(새로고침해도 받은 힌트가 그대로 보이게). 아니면 null.
+     * (근거 페이지를 결과의 sourcePage와 다른 이름으로 둔다: 제출 전 응답에는 sourcePage가 없다는 원칙을 테스트로 지키려고)
      */
     public record QuestionView(Long id, int orderNo, String question, List<String> options,
-                               boolean hasHint, String hint, List<Integer> removedOptions) {
+                               boolean hasHint, String hint, Integer hintPage) {
     }
 
-    /** 글 힌트 */
+    /** 1단계: 글 힌트 */
     public record HintResponse(Long questionId, String hint) {
     }
 
-    /** 50:50: 지울 오답 보기 번호 2개 (0~3, 작은 순) */
-    public record FiftyFiftyResponse(Long questionId, List<Integer> removedOptions) {
+    /** 2단계: 근거 페이지 번호 (1부터) */
+    public record SourceHintResponse(Long questionId, int sourcePage) {
     }
 
     /** 제출 결과: 점수 + 문제별 정답·내 답·해설·근거 페이지 */
@@ -51,6 +52,6 @@ public final class QuizResponses {
     public record QuestionResult(Long questionId, int orderNo, String question, List<String> options,
                                  Integer selectedIndex, int answerIndex, boolean correct,
                                  String explanation, int sourcePage,
-                                 boolean hintUsed, boolean fiftyFiftyUsed) {
+                                 int hintLevel) { // 받은 힌트 단계 0~2
     }
 }
