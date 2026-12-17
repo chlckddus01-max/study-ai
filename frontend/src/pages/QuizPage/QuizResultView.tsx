@@ -40,6 +40,9 @@ function QuizResultView({ result, onRetry }: QuizResultViewProps) {
             <div className={styles.resultHead}>
               <span className={styles.questionNo}>Q{r.orderNo}</span>
               <span className={r.correct ? styles.badgeCorrect : styles.badgeWrong}>{r.correct ? '정답' : '오답'}</span>
+              {/* 도움을 받은 문제 표시 (점수는 그대로, 어디서 막혔는지 돌아볼 수 있게) */}
+              {r.hintUsed && <span className={styles.badgeHelp}>힌트 사용</span>}
+              {r.fiftyFiftyUsed && <span className={styles.badgeHelp}>50:50 사용</span>}
             </div>
             <p className={styles.resultQuestion}>{r.question}</p>
 

@@ -60,6 +60,7 @@ function GroupProgress({ groupId }: { groupId: number }) {
             <span>멤버</span>
             <span className={styles.num}>푼 퀴즈</span>
             <span className={styles.num}>평균 점수</span>
+            <span className={styles.num}>힌트 사용률</span>
             <span className={styles.num}>질문</span>
             <span className={styles.num}>마지막 활동</span>
           </div>
@@ -78,6 +79,8 @@ function GroupProgress({ groupId }: { groupId: number }) {
                     {a.quizCount}개{a.attemptCount > a.quizCount && <span className={styles.dim}> ({a.attemptCount}회)</span>}
                   </span>
                   <span className={styles.num}>{a.averageScore === null ? '-' : `${a.averageScore}점`}</span>
+                  {/* 푼 문제 중 글 힌트나 50:50을 쓴 비율 */}
+                  <span className={styles.num}>{a.hintRate === null ? '-' : `${a.hintRate}%`}</span>
                   <span className={styles.num}>{a.questionCount}개</span>
                   <span className={`${styles.num} ${styles.dim}`}>
                     {m.lastActivityAt ? formatMonthDot(m.lastActivityAt) : '-'}
@@ -88,7 +91,8 @@ function GroupProgress({ groupId }: { groupId: number }) {
           </ul>
         </div>
         <p className={styles.note}>
-          이 그룹 문서로 푼 퀴즈와 AI에게 한 질문만 세요. 평균 점수는 제출할 때마다의 정답률 평균이에요.
+          이 그룹 문서로 푼 퀴즈와 AI에게 한 질문만 세요. 평균 점수는 제출할 때마다의 정답률 평균, 힌트 사용률은 푼
+          문제 중 힌트나 50:50을 쓴 문제의 비율이에요.
         </p>
       </section>
 

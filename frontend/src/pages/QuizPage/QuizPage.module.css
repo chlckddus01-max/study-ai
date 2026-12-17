@@ -127,6 +127,76 @@
   color: var(--ink-2);
 }
 
+/* 보기 글: 줄 긋기(50:50)가 번호 동그라미에는 걸리지 않도록 따로 감싼다 */
+.optionText {
+  flex: 1;
+}
+
+/* 50:50으로 지운 보기: 흐리게 + 줄 긋기, 누를 수 없음 */
+.optionRemoved,
+.optionRemoved:hover {
+  border-color: var(--border);
+  background: var(--bg-subtle);
+  color: var(--disabled);
+  cursor: default;
+}
+
+.optionRemoved .optionText {
+  text-decoration: line-through;
+}
+
+.optionRemoved .optionMark {
+  border-color: var(--border);
+  color: var(--disabled);
+}
+
+/* 도움 버튼 줄 (문제 아래) */
+.helpBar {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.helpButton {
+  padding: 5px 12px;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.helpButton:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.helpButton:disabled {
+  border-color: var(--border);
+  color: var(--disabled);
+  cursor: default;
+}
+
+/* 받은 힌트: 옅은 청록 바탕 + 왼쪽 선 */
+.hintBox {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+.hintLabel {
+  flex-shrink: 0;
+  font-weight: 600;
+  color: var(--accent);
+}
+
 .optionSelected .optionMark {
   border-color: var(--accent);
   background: var(--accent);
@@ -282,6 +352,15 @@
   border-radius: var(--radius-sm);
   font-size: 12px;
   font-weight: 600;
+}
+
+.badgeHelp {
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-sidebar);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-2);
 }
 
 .badgeCorrect {

@@ -42,10 +42,10 @@
   border-top: 1px solid var(--ink);
 }
 
-/* 멤버 / 푼 퀴즈 / 평균 점수 / 질문 / 마지막 활동 */
+/* 멤버 / 푼 퀴즈 / 평균 점수 / 힌트 사용률 / 질문 / 마지막 활동 */
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 110px 80px 60px 80px;
+  grid-template-columns: minmax(0, 1fr) 100px 76px 80px 56px 80px;
   align-items: center;
   gap: 16px;
   padding: 13px 8px;
@@ -209,7 +209,7 @@
 @media (max-width: 1023.98px) {
   /* 본문이 좁아져 이름 칸이 모자라므로 숫자 칸을 줄이고, "나"·"만든 사람" 표시는 이름 아래로 내려가게 */
   .row {
-    grid-template-columns: minmax(120px, 1fr) 72px 64px 44px 72px;
+    grid-template-columns: minmax(110px, 1fr) 64px 64px 72px 40px 64px;
     gap: 12px;
   }
 
@@ -233,9 +233,9 @@
 /* ── 폰: 다섯 칸을 그대로 두고 칸을 좁힌다. 그래도 넘치면 .tableScroll이 옆으로 스크롤 ── */
 @media (max-width: 767.98px) {
   .row {
-    grid-template-columns: minmax(72px, 1fr) 56px 52px 36px 64px;
+    grid-template-columns: minmax(72px, 1fr) 56px 52px 60px 36px 64px;
     gap: 8px;
-    min-width: 328px; /* 이보다 좁아지면 칸이 겹치므로 스크롤로 */
+    min-width: 388px; /* 칸 여섯 개의 최소 폭. 360~393px 폰에서는 표만 옆으로 조금 밀어서 본다 */
     padding-left: 4px;
     padding-right: 4px;
     font-size: 13px;
